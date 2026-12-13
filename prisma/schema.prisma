@@ -38,6 +38,7 @@ model User {
   updatedAt     DateTime  @updatedAt
 
   attendances   Attendance[]
+  sessions      Session[]
   createdEmployees User[]  @relation("CreatedEmployees")
   createdBy     User?     @relation("CreatedEmployees", fields: [createdById], references: [id])
   createdById   String?

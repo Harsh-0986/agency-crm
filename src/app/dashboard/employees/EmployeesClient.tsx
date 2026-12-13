@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { hash } from "bcryptjs";
 import {
   Dialog,
   DialogContent,
@@ -536,7 +535,7 @@ export default function EmployeesClient({ session, employees: initialEmployees }
                     <FormMessage />
                   </FormItem>
                 )}
-              )
+              />
 
               <DialogFooter className="border-t pt-4">
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>

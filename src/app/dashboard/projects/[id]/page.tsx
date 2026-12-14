@@ -26,7 +26,7 @@ async function ProjectData({ id, session }: { id: string; session: any }) {
   const project = await db.project.findUnique({
     where: { id },
     include: {
-      assignments: { include: { user: { select: { id: true, name: true, email: true, role: true } } } },
+      assignments: { include: { user: { select: { id: true, name: true, email: true, role: true, phone: true } } } },
       deliverables: { orderBy: { createdAt: "asc" } },
       updates: { orderBy: { createdAt: "desc" } },
     },
@@ -46,7 +46,7 @@ async function ProjectData({ id, session }: { id: string; session: any }) {
         ...(isOwner || role === "CLIENT" ? {} : { assignments: { some: { userId: session.user.id } } }),
       },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-      include: { assignments: { include: { user: { select: { id: true, name: true, email: true, role: true } } } } },
+      include: { assignments: { include: { user: { select: { id: true, name: true, email: true, role: true, phone: true } } } } },
     }),
     isOwner
       ? db.user.findMany({ where: { role: { in: ["EMPLOYEE", "CLIENT"] }, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } })

@@ -16,6 +16,7 @@ type Project = {
   deliverables: { id: string; name: string; totalPromised: number; doneTillDate: number }[];
   updates: { id: string; title: string; body: string | null; createdAt: string | Date; createdByName: string | null }[];
   tasks: Task[];
+  assignments?: { user: { id: string; name: string; email: string; phone: string | null; role: string } }[];
 };
 
 const STAGES = [
@@ -59,6 +60,21 @@ export default function ClientDashboardClient({ session, projects }: { session: 
             </div>
           </CardHeader>
           <CardContent className="p-6 space-y-6">
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold">Your team</h3>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {(project.assignments || []).filter((a) => a.user.role !== "CLIENT").length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No team members assigned yet.</p>
+                ) : (project.assignments || []).filter((a) => a.user.role !== "CLIENT").map((a) => (
+                  <div key={a.user.id} className="rounded-xl border p-4">
+                    <p className="font-medium text-sm">{a.user.name}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{a.user.email}</p>
+                    {a.user.phone && <p className="mt-1 text-xs text-muted-foreground">{a.user.phone}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <div className="grid gap-6 xl:grid-cols-2">
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold">Deliverables</h3>

@@ -263,7 +263,7 @@ export default function ProjectDetailClient({
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Payment</p><p className="mt-1 text-sm font-medium">{project.paymentStatus}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Amount</p><p className="mt-1 text-sm font-medium tabular-nums">{project.amountRs != null ? `₹${project.amountRs.toLocaleString()}` : "—"}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Reference</p><p className="mt-1 text-sm font-medium">{project.reference || "—"}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Assigned to</p><p className="mt-1 text-sm font-medium">{project.assignments.map((a) => a.user.name).join(", ") || "Unassigned"}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Assigned team</p><div className="mt-1 space-y-1">{project.assignments.filter((a: any) => a.user.role !== "CLIENT").length === 0 ? <p className="text-sm font-medium">Unassigned</p> : project.assignments.filter((a: any) => a.user.role !== "CLIENT").map((a: any) => (<div key={a.user.id} className="text-sm"><span className="font-medium">{a.user.name}</span>{(a.user.phone || a.user.email) && <span className="text-muted-foreground"> · {a.user.phone || a.user.email}</span>}</div>))}</div></CardContent></Card>
       </div>
 
       <div className="flex items-center justify-between gap-4">

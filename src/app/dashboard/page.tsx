@@ -47,6 +47,9 @@ async function DashboardData({
           orderBy: [{ status: "asc" }, { createdAt: "desc" }],
           select: { id: true, name: true, status: true, priority: true, dueDate: true, percentComplete: true },
         },
+        assignments: {
+          include: { user: { select: { id: true, name: true, email: true, phone: true, role: true } } },
+        },
       },
     });
     return <ClientDashboardClient session={session} projects={projects as any} />;

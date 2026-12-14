@@ -25,11 +25,20 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { LayoutDashboard, Users, Clock, LogOut, Menu, X, Building2 } from "lucide-react";
+import {
+  LayoutDashboard,
+  Users,
+  Clock,
+  LogOut,
+  Menu,
+  X,
+  Building2,
+  Moon,
+  Sun,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTheme } from "next-themes";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -41,11 +50,27 @@ const adminNavigation = [
   { name: "Employees", href: "/dashboard/employees", icon: Building2 },
 ];
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+interface DashboardLayoutProps {
+  children: React.ReactNode;
+  session: {
+    user: {
+      name: string | null;
+      email: string | null;
+      image: string | null;
+      role: string;
+    };
+  };
+}
+
+export default function DashboardLayout({ children, session }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+  const { setTheme } = useTheme();
+  const role = session.user.role;
+
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
   const handleSignOut = async () => {
     await signOut({ callbackUrl: "/login" });
@@ -53,30 +78,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     router.refresh();
   };
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const handleThemeToggle = () => {
+    setTheme?.(typeof document !== "undefined" && document.documentElement.classList.contains("dark")
+      ? "light"
+      : "dark");
+  };
+
+  const isDark = typeof document !== "undefined" && document.documentElement.classList.contains("dark");
 
   return (
     <SidebarProvider defaultOpen={sidebarOpen} open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <div className="flex h-screen overflow-hidden">
         <Sidebar>
-          <SidebarContent className="flex flex-col h-full">
-            <SidebarHeader className="flex h-16 items-center px-4 border-b">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="md:hidden"
-                onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-              >
-                {mobileSidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-              </Button>
-              <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-lg ml-2 md:ml-0">
+          <SidebarContent className="flex flex-col h-full border-r border-sidebar-border bg-sidebar">
+            <SidebarHeader className="flex h-16 items-center px-4">
+              <Link href="/dashboard" className="flex items-center gap-2">
                 <Building2 className="h-6 w-6 text-primary" />
-                <span className="hidden sm:inline">Agency CRM</span>
+                <span className="font-semibold tracking-tight">Agency CRM</span>
               </Link>
             </SidebarHeader>
 
             <SidebarGroup>
-              <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+              <SidebarGroupLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Navigation
+              </SidebarGroupLabel>
               <SidebarMenu>
                 {navigation.map((item) => (
                   <SidebarMenuItem key={item.name}>
@@ -88,50 +113,68 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
+                {role === "OWNER" && (
+                  <>
+                    <SidebarSeparator className="my-2" />
+                    <SidebarGroupLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Admin
+                    </SidebarGroupLabel>
+                    <SidebarMenu>
+                      {adminNavigation.map((item) => (
+                        <SidebarMenuItem key={item.name}>
+                          <SidebarMenuButton isActive={isActive(item.href)}>
+                            <Link href={item.href} className="flex items-center gap-2 w-full">
+                              <item.icon className="h-4 w-4" />
+                              {item.name}
+                            </Link>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </SidebarMenu>
+                  </>
+                )}
               </SidebarMenu>
             </SidebarGroup>
 
-            <SidebarGroup>
-              <SidebarGroupLabel>Admin</SidebarGroupLabel>
-              <SidebarMenu>
-                {adminNavigation.map((item) => (
-                  <SidebarMenuItem key={item.name}>
-                    <SidebarMenuButton isActive={isActive(item.href)}>
-                      <Link href={item.href} className="flex items-center gap-2 w-full">
-                        <item.icon className="h-4 w-4" />
-                        {item.name}
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
+            <div className="flex-1" />
 
-            <SidebarFooter className="p-4">
-              <SidebarSeparator className="mb-4" />
+            <SidebarFooter className="p-4 border-t border-sidebar-border">
+              <Separator className="mb-4" />
               <div className="flex items-center gap-3 px-2">
                 <Avatar className="h-9 w-9">
-                  <AvatarImage src="" alt="User" />
-                  <AvatarFallback>U</AvatarFallback>
+                  <AvatarImage src={session.user.image ?? undefined} alt="User" />
+                  <AvatarFallback>
+                    {session.user.name?.charAt(0)?.toUpperCase() || "U"}
+                  </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">User Name</p>
-                  <p className="text-xs text-muted-foreground truncate">user@company.com</p>
+                  <p className="text-sm font-medium truncate">
+                    {session.user.name ?? "User"}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {session.user.email ?? ""}
+                  </p>
                 </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 rounded-full"
+                  onClick={handleThemeToggle}
+                  aria-label="Toggle theme"
+                >
+                  {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </Button>
+              </div>
+              <div className="mt-4 px-2">
                 <DropdownMenu>
                   <DropdownMenuTrigger>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
-                      <span className="sr-only">Open menu</span>
+                    <Button variant="ghost" size="icon" className="w-full text-left">
+                      <span className="sr-only">Open user menu</span>
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Sign Out
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuLabel className="font-normal">
-                      <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium">User Name</p>
-                        <p className="text-xs text-muted-foreground">Owner</p>
-                      </div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
+                  <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuItem onClick={handleSignOut}>
                       <LogOut className="mr-2 h-4 w-4" />
                       Sign Out
@@ -142,8 +185,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </SidebarFooter>
           </SidebarContent>
         </Sidebar>
-        <main className="flex-1 overflow-y-auto">
-          {children}
+
+        <main className="flex-1 overflow-y-auto bg-background">
+          <div className="sticky top-0 z-20 border-b border-background/50 bg-background/80 backdrop-blur-md supports-backdrop-filter:bg-background/60">
+            <div className="flex items-center justify-between px-6 py-3 lg:px-8">
+              <div className="hidden lg:flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-muted-foreground" />
+                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  Agency CRM
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full lg:hidden" onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}>
+                  <Menu className="h-5 w-5" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
+                  <span className="sr-only">Open user menu</span>
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z" />
+                  </svg>
+                </Button>
+              </div>
+            </div>
+          </div>
+          <div className="px-6 lg:px-8 pb-12">{children}</div>
         </main>
       </div>
     </SidebarProvider>

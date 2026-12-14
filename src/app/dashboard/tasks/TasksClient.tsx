@@ -172,7 +172,7 @@ export default function TasksClient({
             {isOwner ? "All tasks across projects. Drag cards to move them." : "Your assigned tasks across projects."}
           </p>
         </div>
-        {isOwner && (
+        {(isOwner || projects.length > 0) && (
           <Button onClick={() => { setForm(emptyTask); setOpen(true); }} className="shrink-0">
             <Plus className="mr-2 h-4 w-4" /> New task
           </Button>

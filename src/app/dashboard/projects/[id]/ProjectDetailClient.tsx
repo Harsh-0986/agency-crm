@@ -194,7 +194,7 @@ export default function ProjectDetailClient({
               <Pencil className="mr-2 h-4 w-4" />Edit project
             </Button>
           )}
-          {isOwner && (
+          {canEditTasks && (
             <Button onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" />Add task</Button>
           )}
         </div>

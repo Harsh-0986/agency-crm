@@ -224,7 +224,7 @@ export default function ProjectDetailClient({
             value={columns}
             onValueChange={(next) => {
               console.log("[kanban-ui] onValueChange", Object.keys(next).map(k=>k+":"+((next as any)[k]?.length??0)));
-              const flat = STAGES.flatMap((s) => next[s.key] || []);
+              const flat = STAGES.flatMap((s) => (next[s.key] || []).map((t) => ({ ...t, status: s.key })));
               setTasks((prev) => {
                 const prevById = new Map(prev.map((t) => [t.id, t.status]));
                 for (const item of flat) {
@@ -240,9 +240,17 @@ export default function ProjectDetailClient({
             }}
             getItemValue={(item) => item.id}
             onValueCommit={(_value, meta) => {
-              console.log("[kanban-ui] onValueCommit", meta.kind, meta.activeContainer, "->", meta.overContainer);
-              if (meta.kind === "item" && meta.activeContainer !== meta.overContainer) {
-                void moveTask(meta.event.active.id as string, meta.overContainer as Stage);
+              console.log("[kanban-ui] onValueCommit", meta.kind, meta.activeContainer, "->", meta.overContainer, "overId:", meta.event.over?.id);
+              if (meta.kind !== "item") return;
+              const overId = meta.event.over?.id as string | undefined;
+              const isColumnId = !!overId && STAGES.some((s) => s.key === overId);
+              let target = isColumnId ? (overId as Stage) : (meta.overContainer as Stage);
+              // fallback: if stale meta says same container, trust the actual over column
+              if (target === meta.activeContainer && isColumnId && overId !== meta.activeContainer) {
+                target = overId as Stage;
+              }
+              if (target && target !== meta.activeContainer) {
+                void moveTask(meta.event.active.id as string, target);
               }
             }}
             className="min-w-[1180px]"

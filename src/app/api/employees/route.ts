@@ -62,7 +62,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid data", details: validated.error.flatten() }, { status: 400 });
     }
 
-    const { name, email, employeeId, department, position, phone, address, hireDate, password } = validated.data;
+    const { name, email, employeeId, department, position, phone, address, hireDate, password, role: requestedRole } = validated.data;
 
     // Check if email or employeeId already exists
     const existing = await db.user.findFirst({
@@ -93,7 +93,7 @@ export async function POST(req: Request) {
         address,
         hireDate: hireDate ? new Date(hireDate) : null,
         password: hashedPassword,
-        role: "EMPLOYEE",
+        role: requestedRole || "EMPLOYEE",
         mustChangePassword: true,
         createdById: session?.user?.id ?? null,
       },

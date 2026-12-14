@@ -50,12 +50,12 @@ const navigation = [
   { name: "My Attendance", href: "/dashboard/attendance", icon: CalendarDays },
   { name: "Projects", href: "/dashboard/projects", icon: FolderKanban },
   { name: "Tasks", href: "/dashboard/tasks", icon: ListTodo },
-  { name: "Archive", href: "/dashboard/projects/archive", icon: Archive },
 ];
 
 const adminNavigation = [
   { name: "Team Attendance", href: "/dashboard/team-attendance", icon: Users },
   { name: "Employees", href: "/dashboard/employees", icon: Building2 },
+  { name: "Archive", href: "/dashboard/projects/archive", icon: Archive },
 ];
 
 interface DashboardLayoutProps {

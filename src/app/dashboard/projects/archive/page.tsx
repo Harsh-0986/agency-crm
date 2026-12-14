@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 export default async function ProjectsArchivePage() {
   const session = await auth();
   if (!session) redirect("/login");
+  if (session.user.role !== "OWNER") redirect("/dashboard");
   if (session.user.mustChangePassword) redirect("/change-password");
 
   return (

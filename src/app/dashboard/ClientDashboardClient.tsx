@@ -56,7 +56,10 @@ export default function ClientDashboardClient({ session, projects }: { session: 
                   {project.clientName || "No contact"}{project.phone ? ` · ${project.phone}` : ""}
                 </CardDescription>
               </div>
-              <Badge variant="secondary" className="border-0 w-fit">{project.stage.replace(/_/g, " ")}</Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary" className="border-0 w-fit">{project.stage.replace(/_/g, " ")}</Badge>
+                <Link href={`/dashboard/projects/${project.id}/comments`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">Comments</Link>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="p-6 space-y-6">

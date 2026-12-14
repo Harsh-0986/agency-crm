@@ -310,9 +310,9 @@ function Kanban<T>({
       event: DragEndEvent,
       kind: "item" | "column"
     ) => {
-      if (!onValueCommit) return
+      if (!onValueCommit) { console.log("[kanban] commitChange skip: no onValueCommit"); return; }
       const origin = dragOriginRef.current
-      if (!origin) return
+      if (!origin) { console.log("[kanban] commitChange skip: no origin"); return; }
 
       const id = event.active.id
 
@@ -344,9 +344,7 @@ function Kanban<T>({
         }
       }
       if (overContainer === undefined) return
-      if (overContainer === origin.container && overIndex === origin.index) {
-        return
-      }
+      console.log("[kanban] commitChange", { id, kind, originContainer: origin.container, originIndex: origin.index, overContainer, overIndex });
       onValueCommit(finalValue, {
         kind: "item",
         event,
@@ -390,6 +388,7 @@ function Kanban<T>({
             }
           }
           dragOriginRef.current = { value: snapshot, container, index }
+          console.log("[kanban] dragStart origin", { container, index, id })
         }
       }
     },

@@ -203,7 +203,18 @@ export default function ProjectsClient({
             onValueChange={(next) => {
               console.log("[kanban-ui] onValueChange", Object.keys(next).map(k=>k+":"+((next as any)[k]?.length??0)));
               const flat = STAGES.flatMap((s) => next[s.key] || []);
-              setProjects(flat);
+              setProjects((prev) => {
+                const prevById = new Map(prev.map((p) => [p.id, p.stage]));
+                for (const p of flat) {
+                  const oldStage = prevById.get(p.id);
+                  if (oldStage && oldStage !== p.stage) {
+                    console.log("[kanban-ui] persist move", p.id, oldStage, "->", p.stage);
+                    void fetch(`/api/projects/${p.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage: p.stage }) })
+                      .then((r) => { if (!r.ok) console.error("[kanban-ui] persist failed", r.status); });
+                  }
+                }
+                return flat;
+              });
             }}
             getItemValue={(item) => item.id}
             onValueCommit={(_value, meta) => {

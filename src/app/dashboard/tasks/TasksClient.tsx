@@ -196,10 +196,18 @@ export default function TasksClient({
             onValueChange={(next) => {
               console.log("[kanban-ui] onValueChange", Object.keys(next).map(k=>k+":"+((next as any)[k]?.length??0)));
               const flat = STAGES.flatMap((s) => next[s.key] || []);
-              // merge back into full tasks list (preserve tasks filtered out)
               setTasks((prev) => {
                 const visibleIds = new Set(filtered.map((t) => t.id));
                 const hidden = prev.filter((t) => !visibleIds.has(t.id));
+                const prevById = new Map(prev.map((t) => [t.id, t.status]));
+                for (const item of flat) {
+                  const oldStatus = prevById.get(item.id);
+                  if (oldStatus && oldStatus !== item.status) {
+                    console.log("[kanban-ui] persist move", item.id, oldStatus, "->", item.status);
+                    void fetch(`/api/projects/${item.projectId}/tasks/${item.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: item.status }) })
+                      .then((r) => { if (!r.ok) console.error("[kanban-ui] persist failed", r.status); });
+                  }
+                }
                 return [...hidden, ...flat];
               });
             }}

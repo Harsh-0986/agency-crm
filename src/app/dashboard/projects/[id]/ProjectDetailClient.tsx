@@ -503,9 +503,9 @@ export default function ProjectDetailClient({
               <div className="space-y-2">
                 <Label>Assigned to</Label>
                 <div className="max-h-40 overflow-y-auto rounded-lg border p-3 space-y-2">
-                  {project.assignments.length === 0 ? (
+                  {project.assignments.filter((a: any) => a.user.role !== "CLIENT").length === 0 ? (
                     <p className="text-sm text-muted-foreground">No project members to assign.</p>
-                  ) : project.assignments.map((a) => (
+                  ) : project.assignments.filter((a: any) => a.user.role !== "CLIENT").map((a) => (
                     <label key={a.user.id} className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"

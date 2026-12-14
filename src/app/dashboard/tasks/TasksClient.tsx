@@ -312,7 +312,7 @@ export default function TasksClient({
       ) : (
         <Card>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto px-4">
               <Table>
                 <TableHeader>
                   <TableRow>

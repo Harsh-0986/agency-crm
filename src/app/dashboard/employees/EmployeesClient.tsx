@@ -259,7 +259,7 @@ export default function EmployeesClient({ session, employees: initialEmployees }
           <CardTitle className="text-lg">All Employees</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto px-4">
             <Table>
               <TableHeader>
                 <TableRow>

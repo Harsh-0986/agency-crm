@@ -310,7 +310,7 @@ export default function ProjectsClient({
       ) : (
         <Card>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto px-4">
               <Table>
                 <TableHeader>
                   <TableRow>

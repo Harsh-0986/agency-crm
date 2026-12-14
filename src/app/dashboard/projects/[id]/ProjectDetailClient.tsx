@@ -188,9 +188,16 @@ export default function ProjectDetailClient({
             {[project.clientName, project.ownerName].filter(Boolean).join(" · ") || "No client/owner info"}
           </p>
         </div>
-        {canEditTasks && (
-          <Button onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" />Add task</Button>
-        )}
+        <div className="flex items-center gap-2">
+          {isOwner && (
+            <Button variant="outline" onClick={() => router.push(`/dashboard/projects/${project.id}/edit`)}>
+              <Pencil className="mr-2 h-4 w-4" />Edit project
+            </Button>
+          )}
+          {canEditTasks && (
+            <Button onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" />Add task</Button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -320,7 +327,7 @@ export default function ProjectDetailClient({
       ) : (
         <Card>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto px-4">
               <Table>
                 <TableHeader>
                   <TableRow>

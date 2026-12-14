@@ -275,7 +275,7 @@ export default function TeamAttendanceClient({
             <CardTitle className="text-lg">Employee Attendance Summary</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto px-4">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -420,7 +420,7 @@ export default function TeamAttendanceClient({
             <CardTitle className="text-lg">Team Calendar View</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto px-4">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-center text-xs text-muted-foreground uppercase tracking-wider">

@@ -231,8 +231,8 @@ export default function EmployeesClient({ session, employees: initialEmployees }
   };
 
   return (
-    <div className="flex-1 p-6 lg:p-8 space-y-8">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
             <Building2 className="h-7 w-7 text-muted-foreground" />

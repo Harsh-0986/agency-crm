@@ -1,56 +1,64 @@
 "use client";
 
 import { useState } from "react";
-import { format, isToday, isYesterday, startOfWeek, endOfWeek, eachDayOfInterval } from "date-fns";
-import Link from "next/link";
+import {
+  format,
+  startOfMonth,
+  endOfMonth,
+  startOfWeek,
+  endOfWeek,
+  eachDayOfInterval,
+  isSameMonth,
+  isSameDay,
+  addMonths,
+  subMonths,
+} from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Calendar,
-  Clock,
-  CheckCircle,
-  AlertCircle,
-  MinusCircle,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, LogIn, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate, formatTime, calculateWorkHours } from "@/lib/utils";
-import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import type { Session } from "next-auth";
 
+interface AttendanceRecord {
+  id: string;
+  date: Date;
+  punchIn: Date | null;
+  punchOut: Date | null;
+  status: string;
+  notes: string | null;
+}
+
 interface AttendanceClientProps {
   session: Session;
-  attendance: Array<{
-    id: string;
-    date: Date;
-    punchIn: Date | null;
-    punchOut: Date | null;
-    status: string;
-    notes: string | null;
-  }>;
+  attendance: AttendanceRecord[];
   currentMonth: Date;
   prevMonth: string;
   nextMonth: string;
 }
 
 const statusStyles: Record<string, string> = {
-  PRESENT: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
-  LATE: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
-  ABSENT: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
-  HALF_DAY: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
-  ON_LEAVE: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400",
+  PRESENT: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900",
+  LATE: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900",
+  ABSENT: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-900",
+  HALF_DAY: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-400 dark:border-sky-900",
+  ON_LEAVE: "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-400 dark:border-violet-900",
+};
+
+const dotStyles: Record<string, string> = {
+  PRESENT: "bg-emerald-500",
+  LATE: "bg-amber-500",
+  ABSENT: "bg-rose-500",
+  HALF_DAY: "bg-sky-500",
+  ON_LEAVE: "bg-violet-500",
 };
 
 const statusLabels: Record<string, string> = {
@@ -61,12 +69,6 @@ const statusLabels: Record<string, string> = {
   ON_LEAVE: "On Leave",
 };
 
-const getDayLabel = (date: Date) => {
-  if (isToday(date)) return "Today";
-  if (isYesterday(date)) return "Yesterday";
-  return format(date, "EEEE");
-};
-
 export default function AttendanceClient({
   session,
   attendance,
@@ -74,22 +76,18 @@ export default function AttendanceClient({
   prevMonth,
   nextMonth,
 }: AttendanceClientProps) {
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [openDate, setOpenDate] = useState<Date | null>(null);
+  const [selected, setSelected] = useState<AttendanceRecord | null>(null);
 
-  const attendanceMap = new Map(
-    attendance.map((a) => [format(new Date(a.date), "yyyy-MM-dd"), a])
-  );
-
-  const daysInMonth = eachDayOfInterval({
-    start: startOfWeek(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1)),
-    end: endOfWeek(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0)),
-  });
-
-  const weeks = [];
-  for (let i = 0; i < daysInMonth.length; i += 7) {
-    weeks.push(daysInMonth.slice(i, i + 7));
+  const byDay = new Map<string, AttendanceRecord>();
+  for (const a of attendance) {
+    byDay.set(format(new Date(a.date), "yyyy-MM-dd"), a);
   }
+
+  const monthStart = startOfMonth(currentMonth);
+  const monthEnd = endOfMonth(currentMonth);
+  const calendarStart = startOfWeek(monthStart);
+  const calendarEnd = endOfWeek(monthEnd);
+  const days = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
 
   const stats = {
     present: attendance.filter((a) => a.status === "PRESENT").length,
@@ -99,299 +97,219 @@ export default function AttendanceClient({
     onLeave: attendance.filter((a) => a.status === "ON_LEAVE").length,
   };
 
-  const handleDateClick = (date: Date) => {
-    const key = format(date, "yyyy-MM-dd");
-    const record = attendanceMap.get(key);
-    if (record) {
-      setSelectedDate(date);
-      setOpenDate(date);
-    }
+  const nav = (month: string) => {
+    window.location.href = `/dashboard/attendance?month=${month}`;
   };
 
-  const recordFor = (day: Date) => attendanceMap.get(format(day, "yyyy-MM-dd"));
+  const today = new Date();
 
   return (
-    <div className="flex-1 p-6 lg:p-8 space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">My Attendance</h1>
-          <p className="text-muted-foreground mt-1">
-            View and manage your attendance records for
-            {" "}
-            <span className="font-medium">{format(currentMonth, "MMMM yyyy")}</span>
+          <h1 className="text-2xl font-semibold tracking-tight">My Attendance</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Your attendance record for {format(currentMonth, "MMMM yyyy")}.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => window.location.href = `/dashboard/attendance?month=${prevMonth}`}>
-            <ChevronLeft className="h-4 w-4 mr-1" />
-            Prev
+          <Button variant="outline" size="sm" onClick={() => nav(prevMonth)}>
+            <ChevronLeft className="size-4" />
+            <span className="sr-only sm:not-sr-only sm:ml-1">Prev</span>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => window.location.href = `/dashboard/attendance?month=${nextMonth}`}>
-            Next
-            <ChevronRight className="h-4 w-4 ml-1" />
+          <div className="min-w-[140px] text-center text-sm font-medium">
+            {format(currentMonth, "MMMM yyyy")}
+          </div>
+          <Button variant="outline" size="sm" onClick={() => nav(nextMonth)}>
+            <span className="sr-only sm:not-sr-only sm:mr-1">Next</span>
+            <ChevronRight className="size-4" />
           </Button>
         </div>
       </div>
 
-      {/* Compact stats row */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Card className="p-3">
-          <CardContent className="p-0">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">Present</p>
-                <p className="text-xl font-bold">{stats.present}</p>
-              </div>
-              <CheckCircle className="h-5 w-5 text-green-600/20" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          { label: "Present", value: stats.present },
+          { label: "Late", value: stats.late },
+          { label: "Absent", value: stats.absent },
+          { label: "Half day", value: stats.halfDay },
+          { label: "On leave", value: stats.onLeave },
+        ].map((item) => (
+          <Card key={item.label}>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">{item.label}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{item.value}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle className="text-base">Calendar</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">Click a marked day to see details.</p>
+          </CardHeader>
+          <CardContent className="p-4 sm:p-5">
+            <div className="grid grid-cols-7 gap-1">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+                <div key={d} className="pb-2 text-center text-xs font-medium text-muted-foreground">
+                  {d}
+                </div>
+              ))}
+              {days.map((day) => {
+                const key = format(day, "yyyy-MM-dd");
+                const record = byDay.get(key);
+                const inMonth = isSameMonth(day, currentMonth);
+                const isTodayDate = isSameDay(day, today);
+
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={!record}
+                    onClick={() => record && setSelected(record)}
+                    className={cn(
+                      "relative flex h-11 w-full flex-col items-center justify-center rounded-lg text-sm transition-colors sm:h-12",
+                      inMonth ? "text-foreground" : "text-muted-foreground/40",
+                      record && inMonth && "hover:bg-accent cursor-pointer",
+                      !record && "cursor-default",
+                      isTodayDate && "ring-1 ring-border bg-accent/50 font-semibold"
+                    )}
+                  >
+                    <span>{format(day, "d")}</span>
+                    {record && inMonth && (
+                      <span
+                        className={cn(
+                          "mt-1 h-1.5 w-1.5 rounded-full",
+                          dotStyles[record.status] || "bg-muted-foreground"
+                        )}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
+              {Object.entries(statusLabels).map(([key, label]) => (
+                <div key={key} className="flex items-center gap-2">
+                  <span className={cn("h-2 w-2 rounded-full", dotStyles[key])} />
+                  <span>{label}</span>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>
-        <Card className="p-3">
+
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle className="text-base">Records</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {attendance.length} {attendance.length === 1 ? "entry" : "entries"} this month
+            </p>
+          </CardHeader>
           <CardContent className="p-0">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">Late</p>
-                <p className="text-xl font-bold">{stats.late}</p>
+            {attendance.length === 0 ? (
+              <div className="px-6 py-10 text-center text-sm text-muted-foreground">
+                No attendance records for this month.
               </div>
-              <AlertCircle className="h-5 w-5 text-yellow-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="p-3">
-          <CardContent className="p-0">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">Absent</p>
-                <p className="text-xl font-bold">{stats.absent}</p>
+            ) : (
+              <div className="max-h-[480px] divide-y overflow-y-auto">
+                {attendance.map((record) => (
+                  <button
+                    key={record.id}
+                    type="button"
+                    onClick={() => setSelected(record)}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-muted/40 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{format(new Date(record.date), "EEE, MMM d")}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {record.punchIn ? formatTime(record.punchIn) : "—"}
+                        {" – "}
+                        {record.punchOut ? formatTime(record.punchOut) : "—"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {record.punchIn && record.punchOut && (
+                        <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
+                          {calculateWorkHours(record.punchIn, record.punchOut)}h
+                        </span>
+                      )}
+                      <Badge variant="outline" className={cn("shrink-0", statusStyles[record.status])}>
+                        {statusLabels[record.status] ?? record.status}
+                      </Badge>
+                    </div>
+                  </button>
+                ))}
               </div>
-              <MinusCircle className="h-5 w-5 text-red-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="p-3">
-          <CardContent className="p-0">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">Half Day</p>
-                <p className="text-xl font-bold">{stats.halfDay}</p>
-              </div>
-              <Clock className="h-5 w-5 text-blue-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="p-3">
-          <CardContent className="p-0">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">On Leave</p>
-                <p className="text-xl font-bold">{stats.onLeave}</p>
-              </div>
-              <Calendar className="h-5 w-5 text-purple-600/20" />
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Calendar view */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Monthly Calendar</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-center text-xs text-muted-foreground uppercase tracking-wider">
-                  <th className="py-3">Sun</th>
-                  <th className="py-3">Mon</th>
-                  <th className="py-3">Tue</th>
-                  <th className="py-3">Wed</th>
-                  <th className="py-3">Thu</th>
-                  <th className="py-3">Fri</th>
-                  <th className="py-3">Sat</th>
-                </tr>
-              </thead>
-              <tbody>
-                {weeks.map((week, weekIndex) => (
-                  <tr key={weekIndex} className="text-center">
-                    {week.map((day, dayIndex) => {
-                      const isCurrentMonth = day.getMonth() === currentMonth.getMonth();
-                      const record = recordFor(day);
-                      const isSelected = selectedDate && format(day, "yyyy-MM-dd") === format(selectedDate, "yyyy-MM-dd");
+      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {selected ? format(new Date(selected.date), "EEEE, MMMM d, yyyy") : "Attendance"}
+            </DialogTitle>
+            <DialogDescription>Attendance details for this day.</DialogDescription>
+          </DialogHeader>
 
-                      return (
-                        <td key={dayIndex} className="relative">
-                          <button
-                            onClick={() => handleDateClick(day)}
-                            disabled={!isCurrentMonth || !record}
-                            className={cn(
-                              "w-9 h-9 rounded-lg mx-auto transition-all",
-                              !isCurrentMonth && "text-muted-foreground/30",
-                              isCurrentMonth && !record && "bg-muted hover:bg-muted/50",
-                              record && "bg-primary/10 text-primary hover:bg-primary/20 font-medium",
-                              isSelected && "ring-2 ring-primary",
-                              isToday(day) && "ring-2 ring-primary"
-                            )}
-                          >
-                            {day.getDate()}
-                          </button>
-                          {record && (
-                            <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-0.5">
-                              <span
-                                className={cn(
-                                  "w-2 h-2 rounded-full",
-                                  statusStyles[record.status] || "bg-gray-300"
-                                )}
-                              />
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+          {selected && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-4 py-3">
+                <span className="text-sm text-muted-foreground">Status</span>
+                <Badge variant="outline" className={cn(statusStyles[selected.status])}>
+                  {statusLabels[selected.status] ?? selected.status}
+                </Badge>
+              </div>
 
-      {/* Attendance list */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Attendance Records</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {attendance.length === 0 ? (
-            <div className="text-center py-8">
-              <Calendar className="h-8 w-8 mx-auto text-muted-foreground/40 mb-3" />
-              <p className="text-muted-foreground">No attendance records for this month</p>
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {attendance.map((record) => (
-                <div
-                  key={record.id}
-                  onClick={() => {
-                    setSelectedDate(new Date(record.date));
-                    setOpenDate(new Date(record.date));
-                  }}
-                  className="flex items-center justify-between p-3 rounded-lg border border-background/50 hover:border-border/50 cursor-pointer transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                      <UserIcon className="h-4 w-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="font-medium">{getDayLabel(new Date(record.date))}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDate(new Date(record.date))}
-                      </p>
-                    </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border p-4">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <LogIn className="size-3.5" />
+                    Punch in
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Badge className={cn(statusStyles[record.status])}>
-                      {statusLabels[record.status]}
-                    </Badge>
-                    {record.punchIn && record.punchOut && (
-                      <span className="text-xs text-muted-foreground font-mono">
-                        {calculateWorkHours(record.punchIn, record.punchOut)}h
-                      </span>
-                    )}
-                  </div>
+                  <p className="mt-2 text-base font-semibold tabular-nums">
+                    {selected.punchIn ? formatTime(selected.punchIn) : "—"}
+                  </p>
                 </div>
-              ))}
+                <div className="rounded-lg border p-4">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <LogOut className="size-3.5" />
+                    Punch out
+                  </div>
+                  <p className="mt-2 text-base font-semibold tabular-nums">
+                    {selected.punchOut ? formatTime(selected.punchOut) : "—"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg border p-4">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Clock className="size-3.5" />
+                  Total hours
+                </div>
+                <p className="mt-2 text-base font-semibold tabular-nums">
+                  {selected.punchIn && selected.punchOut
+                    ? `${calculateWorkHours(selected.punchIn, selected.punchOut)} hrs`
+                    : "—"}
+                </p>
+              </div>
+
+              {selected.notes && (
+                <div className="rounded-lg border p-4">
+                  <p className="text-xs text-muted-foreground">Notes</p>
+                  <p className="mt-2 text-sm">{selected.notes}</p>
+                </div>
+              )}
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Detail dialog */}
-      <Dialog open={openDate !== null} onOpenChange={(open) => {
-        if (!open) setOpenDate(null);
-      }}>
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle className="text-lg">
-              {selectedDate ? format(selectedDate, "EEEE, MMMM d, yyyy") : "Attendance Detail"}
-            </DialogTitle>
-            <DialogDescription>
-              Punch times and status for the selected day.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogContent className="space-y-4">
-            {(() => {
-              if (!selectedDate) return null;
-              const key = format(selectedDate, "yyyy-MM-dd");
-              const record = attendanceMap.get(key);
-              if (!record) return <p className="text-muted-foreground">No record for this day</p>;
-
-              return (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider">Punch In</p>
-                      <p className="text-lg font-semibold">
-                        {record.punchIn ? formatTime(record.punchIn) : "Not recorded"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider">Punch Out</p>
-                      <p className="text-lg font-semibold">
-                        {record.punchOut ? formatTime(record.punchOut) : "Not recorded"}
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Status</p>
-                    <Badge className={cn(statusStyles[record.status], "text-lg px-3 py-1.5")}>
-                      {statusLabels[record.status]}
-                    </Badge>
-                  </div>
-                  {record.punchIn && record.punchOut && (
-                    <div className="p-3 rounded-lg border border-background/50">
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Hours</p>
-                      <p className="text-2xl font-bold font-mono">
-                        {calculateWorkHours(record.punchIn, record.punchOut)} hrs
-                      </p>
-                    </div>
-                  )}
-                  {record.notes && (
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider">Notes</p>
-                      <p className="text-sm">{record.notes}</p>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </DialogContent>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpenDate(null)}>
-              Close
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function UserIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={cn("h-4 w-4", className)}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1}
-        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-      />
-    </svg>
   );
 }

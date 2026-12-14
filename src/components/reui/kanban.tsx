@@ -407,57 +407,61 @@ function Kanban<T>({
 
       if (isColumn(active.id)) return
 
-      const activeContainer = findContainer(active.id)
-      const overContainer = findContainer(over.id)
+      const current = valueRef.current
+      const getId = getItemValueRef.current
+      const findCurrentContainer = (id: UniqueIdentifier) => {
+        if ((Object.keys(current) as string[]).includes(id as string)) return id as string
+        return Object.keys(current).find((key) => current[key].some((item: T) => getId(item) === id))
+      }
+
+      const activeContainer = findCurrentContainer(active.id)
+      const overContainer = findCurrentContainer(over.id)
 
       if (!activeContainer || !overContainer) {
         return
       }
 
       if (activeContainer !== overContainer) {
-        const activeItems = columns[activeContainer]
-        const overItems = columns[overContainer]
+        const activeItems = current[activeContainer]
+        const overItems = current[overContainer]
 
-        const activeIndex = activeItems.findIndex(
-          (item: T) => getItemValue(item) === active.id
-        )
-        let overIndex = overItems.findIndex(
-          (item: T) => getItemValue(item) === over.id
-        )
+        const activeIndex = activeItems.findIndex((item: T) => getId(item) === active.id)
+        let overIndex = overItems.findIndex((item: T) => getId(item) === over.id)
 
         // If dropping on the column itself, not an item
         if (isColumn(over.id)) {
           overIndex = overItems.length
         }
+        if (activeIndex < 0) return
 
         const newActiveItems = [...activeItems]
         const newOverItems = [...overItems]
         const [movedItem] = newActiveItems.splice(activeIndex, 1)
-        newOverItems.splice(overIndex, 0, movedItem)
+        newOverItems.splice(overIndex < 0 ? newOverItems.length : overIndex, 0, movedItem)
 
-        setColumns({
-          ...columns,
+        const next = {
+          ...current,
           [activeContainer]: newActiveItems,
           [overContainer]: newOverItems,
-        })
+        }
+        valueRef.current = next
+        setColumns(next)
       } else {
         const container = activeContainer
-        const activeIndex = columns[container].findIndex(
-          (item: T) => getItemValue(item) === active.id
-        )
-        const overIndex = columns[container].findIndex(
-          (item: T) => getItemValue(item) === over.id
-        )
+        const activeIndex = current[container].findIndex((item: T) => getId(item) === active.id)
+        const overIndex = current[container].findIndex((item: T) => getId(item) === over.id)
 
-        if (activeIndex !== overIndex) {
-          setColumns({
-            ...columns,
-            [container]: arrayMove(columns[container], activeIndex, overIndex),
-          })
+        if (activeIndex !== overIndex && activeIndex >= 0 && overIndex >= 0) {
+          const next = {
+            ...current,
+            [container]: arrayMove(current[container], activeIndex, overIndex),
+          }
+          valueRef.current = next
+          setColumns(next)
         }
       }
     },
-    [findContainer, getItemValue, isColumn, setColumns, columns, onMove]
+    [isColumn, setColumns, onMove]
   )
 
   const handleDragCancel = useCallback(

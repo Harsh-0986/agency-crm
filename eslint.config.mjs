@@ -1,7 +1,12 @@
-import eslintConfigNext from "eslint-config-next";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
 export default [
-  ...eslintConfigNext,
+  ...nextVitals,
+  ...nextTs,
+  {
+    ignores: [".next/**", "node_modules/**", "prisma/generated/**"],
+  },
   {
     rules: {
       "@typescript-eslint/no-unused-vars": "warn",

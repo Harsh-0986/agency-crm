@@ -1,127 +1,182 @@
 "use client";
 
 import * as React from "react";
-import * as Slot from "@radix-ui/react-slot";
-import { Controller, ControllerRenderProps, useFormContext } from "react-hook-form";
+import { Slot } from "@radix-ui/react-slot";
+import {
+  Controller,
+  ControllerProps,
+  FieldPath,
+  FieldValues,
+  FormProvider,
+  useFormContext,
+} from "react-hook-form";
+
 import { cn } from "@/lib/utils";
 
-const Form = React.forwardRef<HTMLFormElement, React.ComponentPropsWithoutRef<"form">>(
-  ({ children, ...props }, ref) => {
-    return <form ref={ref} {...props}>{children}</form>;
-  }
-);
-Form.displayName = "Form";
+const Form = FormProvider;
 
-type FormFieldContextValue = {
-  name: string;
+type FormFieldContextValue<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+> = {
+  name: TName;
 };
 
-const FormFieldContext = React.createContext<FormFieldContextValue | null>(null);
+const FormFieldContext = React.createContext<FormFieldContextValue>(
+  {} as FormFieldContextValue,
+);
 
-interface FormFieldProps {
-  name: string;
-  control: any;
-  children?: (props: { field: ControllerRenderProps<any>; fieldState: any; formState: any }) => React.ReactNode;
-  render?: (props: { field: ControllerRenderProps<any>; fieldState: any; formState: any }) => React.ReactNode;
-  rules?: any;
-  defaultValue?: any;
-}
-
-function FormField({
-  name,
-  control,
-  children,
-  render,
-  rules,
-  defaultValue,
-}: FormFieldProps) {
+const FormField = <
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+>({
+  ...props
+}: ControllerProps<TFieldValues, TName>) => {
   return (
-    <FormFieldContext.Provider value={{ name }}>
-      <Controller name={name} control={control} rules={rules} defaultValue={defaultValue} render={(render ?? children) as any} />
+    <FormFieldContext.Provider value={{ name: props.name }}>
+      <Controller {...props} />
     </FormFieldContext.Provider>
   );
-}
+};
 
 type FormItemContextValue = {
   id: string;
 };
 
-const FormItemContext = React.createContext<FormItemContextValue | null>(null);
-
-interface FormItemProps extends React.HTMLAttributes<HTMLDivElement> {}
-
-const FormItem = React.forwardRef<HTMLDivElement, FormItemProps>(
-  ({ className, ...props }, ref) => {
-    const id = React.useId();
-    return (
-      <FormItemContext.Provider value={{ id }}>
-        <div ref={ref} className={cn("space-y-2", className)} {...props} />
-      </FormItemContext.Provider>
-    );
-  }
+const FormItemContext = React.createContext<FormItemContextValue>(
+  {} as FormItemContextValue,
 );
+
+function useFormField() {
+  const fieldContext = React.useContext(FormFieldContext);
+  const itemContext = React.useContext(FormItemContext);
+  const { getFieldState, formState } = useFormContext();
+
+  const fieldState = getFieldState(fieldContext.name, formState);
+
+  if (!fieldContext) {
+    throw new Error("useFormField should be used within <FormField>");
+  }
+
+  const { id } = itemContext;
+
+  return {
+    id,
+    name: fieldContext.name,
+    formItemId: `${id}-form-item`,
+    formDescriptionId: `${id}-form-item-description`,
+    formMessageId: `${id}-form-item-message`,
+    ...fieldState,
+  };
+}
+
+const FormItem = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => {
+  const id = React.useId();
+
+  return (
+    <FormItemContext.Provider value={{ id }}>
+      <div ref={ref} className={cn("space-y-2", className)} {...props} />
+    </FormItemContext.Provider>
+  );
+});
 FormItem.displayName = "FormItem";
 
-interface FormLabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {}
+const FormLabel = React.forwardRef<
+  HTMLLabelElement,
+  React.LabelHTMLAttributes<HTMLLabelElement>
+>(({ className, ...props }, ref) => {
+  const { error, formItemId } = useFormField();
 
-const FormLabel = React.forwardRef<HTMLLabelElement, FormLabelProps>(
-  ({ className, ...props }, ref) => {
-    const context = React.useContext(FormItemContext);
-    const id = context?.id;
-    return (
-      <label ref={ref} className={cn("text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70", className)} htmlFor={id} {...props} />
-    );
-  }
-);
+  return (
+    <label
+      ref={ref}
+      className={cn(
+        "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+        error && "text-destructive",
+        className,
+      )}
+      htmlFor={formItemId}
+      {...props}
+    />
+  );
+});
 FormLabel.displayName = "FormLabel";
 
-interface FormControlProps extends React.ComponentPropsWithoutRef<typeof Slot.Slot> {}
+const FormControl = React.forwardRef<
+  React.ElementRef<typeof Slot>,
+  React.ComponentPropsWithoutRef<typeof Slot>
+>(({ ...props }, ref) => {
+  const { error, formItemId, formDescriptionId, formMessageId } =
+    useFormField();
 
-const FormControl = React.forwardRef<React.ElementRef<typeof Slot.Slot>, FormControlProps>(
-  ({ className, ...props }, ref) => {
-    const context = React.useContext(FormFieldContext);
-    const field = context ? { ...context, onChange: () => {}, onBlur: () => {}, name: context.name, value: "", ref: () => {} } as any : undefined;
-    return (
-      <Slot.Slot ref={ref} className={cn("focus:ring-2 focus:ring-ring focus:ring-offset-2", className)} {...field} {...props} />
-    );
-  }
-);
+  return (
+    <Slot
+      ref={ref}
+      id={formItemId}
+      aria-describedby={
+        !error
+          ? `${formDescriptionId}`
+          : `${formDescriptionId} ${formMessageId}`
+      }
+      aria-invalid={!!error}
+      {...props}
+    />
+  );
+});
 FormControl.displayName = "FormControl";
 
-interface FormDescriptionProps extends React.HTMLAttributes<HTMLParagraphElement> {}
+const FormDescription = React.forwardRef<
+  HTMLParagraphElement,
+  React.HTMLAttributes<HTMLParagraphElement>
+>(({ className, ...props }, ref) => {
+  const { formDescriptionId } = useFormField();
 
-const FormDescription = React.forwardRef<HTMLParagraphElement, FormDescriptionProps>(
-  ({ className, ...props }, ref) => {
-    const context = React.useContext(FormItemContext);
-    const id = context?.id;
-    return (
-      <p ref={ref} id={id ? `${id}-description` : undefined} className={cn("text-sm text-muted-foreground", className)} {...props} />
-    );
-  }
-);
+  return (
+    <p
+      ref={ref}
+      id={formDescriptionId}
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  );
+});
 FormDescription.displayName = "FormDescription";
 
-interface FormMessageProps extends React.HTMLAttributes<HTMLParagraphElement> {}
+const FormMessage = React.forwardRef<
+  HTMLParagraphElement,
+  React.HTMLAttributes<HTMLParagraphElement>
+>(({ className, children, ...props }, ref) => {
+  const { error, formMessageId } = useFormField();
+  const body = error ? String(error?.message) : children;
 
-const FormMessage = React.forwardRef<HTMLParagraphElement, FormMessageProps>(
-  ({ className, children, ...props }, ref) => {
-    const context = React.useContext(FormFieldContext);
-    const { formState } = useFormContext();
-    const name = context?.name;
-    const error = name ? formState.errors[name] : undefined;
-    const message = error?.message;
-
-    if (!message) {
-      return null;
-    }
-
-    return (
-      <p ref={ref} className={cn("text-sm font-medium text-destructive", className)} {...props}>
-        {children ?? String(message)}
-      </p>
-    );
+  if (!body) {
+    return null;
   }
-);
+
+  return (
+    <p
+      ref={ref}
+      id={formMessageId}
+      role="alert"
+      className={cn("text-sm font-medium text-destructive", className)}
+      {...props}
+    >
+      {body}
+    </p>
+  );
+});
 FormMessage.displayName = "FormMessage";
 
-export { useFormContext, Form, FormItem, FormLabel, FormControl, FormDescription, FormMessage, FormField };
+export {
+  useFormField,
+  Form,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormDescription,
+  FormMessage,
+  FormField,
+};

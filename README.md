@@ -1,6 +1,6 @@
 # Agency CRM - Employee Management System
 
-A modern, full-stack employee management system built with Next.js 15, React 19, Prisma, and PostgreSQL (Neon DB).
+A modern, full-stack employee management system built with Next.js 16, React 19, Prisma, and PostgreSQL (Neon DB).
 
 ## Features
 
@@ -34,7 +34,7 @@ A modern, full-stack employee management system built with Next.js 15, React 19,
 
 ## Tech Stack
 
-- **Framework**: Next.js 15 (App Router, Server Components)
+- **Framework**: Next.js 16 (App Router, Server Components)
 - **Language**: TypeScript
 - **Database**: PostgreSQL (Neon DB) with Prisma ORM
 - **Authentication**: NextAuth v5 (Credentials provider)
@@ -120,7 +120,7 @@ src/
 │   ├── auth.ts             # NextAuth configuration
 │   ├── db.ts               # Prisma client
 │   └── utils.ts            # Utility functions
-├── middleware.ts           # Route protection
+├── proxy.ts               # Route protection (Next.js 16 proxy)
 └── types/                  # TypeScript declarations
 ```
 
@@ -169,7 +169,7 @@ npm run db:seed      # Seed database
 
 - Passwords hashed with bcryptjs (12 rounds)
 - JWT-based sessions with httpOnly cookies
-- Route protection via middleware
+- Route protection via proxy
 - Role-based access control
 - CSRF protection via NextAuth
 - SQL injection prevention via Prisma

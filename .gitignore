@@ -47,3 +47,6 @@ prisma/migrations/
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+
+# local session dump (never committed)
+SESSION_DUMP.md

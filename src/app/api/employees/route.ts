@@ -14,6 +14,7 @@ const createEmployeeSchema = z.object({
   address: z.string().optional(),
   hireDate: z.string().optional(),
   password: z.string().min(8).optional(),
+  role: z.enum(["EMPLOYEE", "CLIENT"]).optional(),
 });
 
 export async function GET(req: Request) {
@@ -21,8 +22,10 @@ export async function GET(req: Request) {
     const access = await requireOwnerOrApiKey(req);
     if (!access.ok) return access.response;
 
+    const url = new URL(req.url);
+    const role = url.searchParams.get("role") === "CLIENT" ? "CLIENT" : "EMPLOYEE";
     const employees = await db.user.findMany({
-      where: { role: "EMPLOYEE" },
+      where: { role },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,

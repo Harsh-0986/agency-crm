@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import ProjectDetailClient from "./ProjectDetailClient";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { autoArchiveCompletedProjects } from "@/lib/project-archive";
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -20,14 +21,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 }
 
 async function ProjectData({ id, session }: { id: string; session: any }) {
+  await autoArchiveCompletedProjects().catch(() => null);
+
   const project = await db.project.findUnique({
     where: { id },
     include: {
       assignments: { include: { user: { select: { id: true, name: true, email: true } } } },
-      tasks: {
-        orderBy: { createdAt: "desc" },
-        include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
-      },
+      deliverables: { orderBy: { createdAt: "asc" } },
+      updates: { orderBy: { createdAt: "desc" } },
     },
   });
 
@@ -37,11 +38,46 @@ async function ProjectData({ id, session }: { id: string; session: any }) {
   const isAssigned = project.assignments.some((a) => a.userId === session.user.id);
   if (!isOwner && !isAssigned) redirect("/dashboard/projects");
 
-  const employees = isOwner
-    ? await db.user.findMany({ where: { role: "EMPLOYEE", isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } })
-    : [];
+  const role = session.user.role;
+  const [tasks, employees] = await Promise.all([
+    db.task.findMany({
+      where: {
+        projectId: id,
+        ...(isOwner || role === "CLIENT" ? {} : { assignments: { some: { userId: session.user.id } } }),
+      },
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
+    }),
+    isOwner
+      ? db.user.findMany({ where: { role: { in: ["EMPLOYEE", "CLIENT"] }, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } })
+      : Promise.resolve([]),
+  ]);
 
-  return <ProjectDetailClient session={session} project={project as any} employees={employees} />;
+  const safeProject = isOwner
+    ? { ...project, tasks }
+    : {
+        id: project.id,
+        name: project.name,
+        clientName: project.clientName,
+        phone: project.phone,
+        stage: project.stage,
+        createdAt: project.createdAt,
+        updatedAt: project.updatedAt,
+        completedAt: project.completedAt,
+        archivedAt: project.archivedAt,
+        assignments: [],
+        deliverables: project.deliverables,
+        updates: project.updates,
+        tasks,
+        ownerName: null,
+        reference: null,
+        amountRs: null,
+        completed: false,
+        paymentStatus: "PENDING",
+        notes: null,
+      };
+
+  return <ProjectDetailClient session={session} project={safeProject as any} employees={employees} />;
 }
 
 function SkeletonPage() {

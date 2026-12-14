@@ -39,7 +39,7 @@ async function ProjectsData({ session }: { session: any }) {
       ? db.user.findMany({
           where: { role: "EMPLOYEE", isActive: true },
           orderBy: { name: "asc" },
-          select: { id: true, name: true, email: true },
+          select: { id: true, name: true, email: true, role: true },
         })
       : Promise.resolve([]),
   ]);

@@ -42,6 +42,7 @@ import {
   FolderKanban,
   ListTodo,
   Archive,
+  ContactRound,
 } from "lucide-react";
 import type { Session } from "next-auth";
 
@@ -52,9 +53,15 @@ const navigation = [
   { name: "Tasks", href: "/dashboard/tasks", icon: ListTodo },
 ];
 
+const clientNavigation = [
+  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Projects", href: "/dashboard/projects", icon: FolderKanban },
+];
+
 const adminNavigation = [
   { name: "Team Attendance", href: "/dashboard/team-attendance", icon: Users },
   { name: "Employees", href: "/dashboard/employees", icon: Building2 },
+  { name: "Clients", href: "/dashboard/clients", icon: ContactRound },
   { name: "Archive", href: "/dashboard/projects/archive", icon: Archive },
 ];
 
@@ -108,7 +115,7 @@ export default function DashboardLayout({ children, session }: DashboardLayoutPr
             <SidebarGroupLabel>Workspace</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {navigation.map((item) => (
+                {(role === "CLIENT" ? clientNavigation : navigation).map((item) => (
                   <SidebarMenuItem key={item.name}>
                     <SidebarMenuButton
                       render={<Link href={item.href} />}

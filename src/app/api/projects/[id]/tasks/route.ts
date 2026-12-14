@@ -23,8 +23,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const access = await getProjectAccess(req, id);
     if (!access.ok) return access.response;
 
+    const isOwner = access.role === "OWNER";
+    const isClient = access.role === "CLIENT";
     const tasks = await db.task.findMany({
-      where: { projectId: id },
+      where: {
+        projectId: id,
+        ...(!isOwner && !isClient ? { assignments: { some: { userId: access.userId! } } } : {}),
+      },
       orderBy: { createdAt: "desc" },
       include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     });
@@ -40,12 +45,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     const access = await getProjectAccess(req, id);
     if (!access.ok) return access.response;
-    // Any authenticated user with project access can create tasks
+    if (access.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const body = await req.json();
     const v = schema.safeParse(body);
     if (!v.success) return NextResponse.json({ error: "Invalid data", details: v.error.flatten() }, { status: 400 });
     const d = v.data;
+
+    const assigneeIds = Array.from(new Set([
+      ...(d.assigneeIds || []),
+      ...(access.userId ? [access.userId] : []),
+    ]));
 
     const task = await db.task.create({
       data: {
@@ -59,7 +69,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         remarks: d.remarks || null,
         links: d.links || null,
         content: d.content || null,
-        assignments: d.assigneeIds?.length ? { create: d.assigneeIds.map((userId) => ({ userId })) } : undefined,
+        assignments: assigneeIds.length ? { create: assigneeIds.map((userId) => ({ userId })) } : undefined,
       },
       include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     });

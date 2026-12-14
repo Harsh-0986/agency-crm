@@ -21,8 +21,13 @@ export async function GET(req: Request) {
     if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const isOwner = session.user.role === "OWNER";
+    const role = session.user.role;
     const tasks = await db.task.findMany({
-      where: isOwner ? {} : { assignments: { some: { userId: session.user.id } } },
+      where: isOwner
+        ? {}
+        : role === "CLIENT"
+          ? { project: { assignments: { some: { userId: session.user.id } } } }
+          : { assignments: { some: { userId: session.user.id } } },
       orderBy: { createdAt: "desc" },
       include: {
         assignments: { include: { user: { select: { id: true, name: true, email: true } } } },

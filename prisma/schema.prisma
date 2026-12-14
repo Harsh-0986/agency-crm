@@ -10,6 +10,7 @@ datasource db {
 enum Role {
   OWNER
   EMPLOYEE
+  CLIENT
 }
 
 enum AttendanceStatus {
@@ -128,6 +129,8 @@ model Project {
 
   assignments   ProjectAssignment[]
   tasks         Task[]
+  deliverables  Deliverable[]
+  updates       ProjectUpdate[]
 }
 
 model ProjectAssignment {
@@ -192,5 +195,35 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([actorId])
+  @@index([createdAt])
+}
+
+
+model Deliverable {
+  id            String   @id @default(cuid())
+  projectId     String
+  name          String
+  totalPromised Int      @default(0)
+  doneTillDate  Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model ProjectUpdate {
+  id        String   @id @default(cuid())
+  projectId String
+  title     String
+  body      String?
+  createdById String?
+  createdByName String?
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
   @@index([createdAt])
 }

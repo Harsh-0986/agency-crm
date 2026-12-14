@@ -28,6 +28,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     });
     if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const isOwner = access.role === "OWNER";
+    const isClient = access.role === "CLIENT";
+    const isAssignedToTask = task.assignments.some((a) => a.user.id === access.userId);
+    if (!isOwner && !isClient && !isAssignedToTask) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     return NextResponse.json(task);
   } catch (e) {
     console.error("Task GET error:", e);
@@ -40,7 +46,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const { id, taskId } = await params;
     const access = await getProjectAccess(req, id);
     if (!access.ok) return access.response;
-    // Any authenticated user with project access can edit/delete tasks
+    if (access.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const existingForPerm = await db.task.findFirst({ where: { id: taskId, projectId: id }, include: { assignments: { select: { userId: true } } } });
+    if (!existingForPerm) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const isOwner = access.role === "OWNER";
+    const isAssignedToTask = existingForPerm.assignments.some((a) => a.userId === access.userId);
+    if (!isOwner && !isAssignedToTask) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const body = await req.json();
     const v = schema.safeParse(body);

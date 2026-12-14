@@ -20,6 +20,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
 async function TaskData({ projectId, taskId, session }: { projectId: string; taskId: string; session: any }) {
   const isOwner = session.user.role === "OWNER";
+  const role = session.user.role;
   const project = await db.project.findUnique({
     where: { id: projectId },
     include: { assignments: { select: { userId: true } } },
@@ -34,7 +35,7 @@ async function TaskData({ projectId, taskId, session }: { projectId: string; tas
       where: {
         id: taskId,
         projectId,
-        ...(isOwner ? {} : { assignments: { some: { userId: session.user.id } } }),
+        ...(isOwner || role === "CLIENT" ? {} : { assignments: { some: { userId: session.user.id } } }),
       },
       include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     }),

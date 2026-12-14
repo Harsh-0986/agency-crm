@@ -107,12 +107,71 @@ export default function ProjectDetailClient({
 }) {
   const router = useRouter();
   const isOwner = session.user.role === "OWNER";
-  const canEditTasks = !!session.user;
+  const isClient = session.user.role === "CLIENT";
+  const canEditTasks = isOwner || session.user.role === "EMPLOYEE";
   const [tasks, setTasks] = useState<Task[]>(project.tasks || []);
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyTask);
   const [saving, setSaving] = useState(false);
+  const [deliverables, setDeliverables] = useState<any[]>((project as any).deliverables || []);
+  const [updates, setUpdates] = useState<any[]>((project as any).updates || []);
+  const [dForm, setDForm] = useState({ name: "", totalPromised: "0", doneTillDate: "0" });
+  const [uForm, setUForm] = useState({ title: "", body: "" });
+  const [savingD, setSavingD] = useState(false);
+  const [savingU, setSavingU] = useState(false);
+
+  const addDeliverable = async () => {
+    if (!dForm.name.trim()) return;
+    setSavingD(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/deliverables`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: dForm.name, totalPromised: Number(dForm.totalPromised||0), doneTillDate: Number(dForm.doneTillDate||0) }) });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error || "Failed"); return; }
+      setDeliverables((p) => [...p, data]);
+      setDForm({ name: "", totalPromised: "0", doneTillDate: "0" });
+      toast.success("Deliverable added");
+    } catch { toast.error("Something went wrong"); } finally { setSavingD(false); }
+  };
+
+  const updateDeliverable = async (id: string, patch: any) => {
+    try {
+      const res = await fetch(`/api/projects/${project.id}/deliverables/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error || "Failed"); return; }
+      setDeliverables((p) => p.map((d) => d.id === id ? data : d));
+    } catch { toast.error("Something went wrong"); }
+  };
+
+  const deleteDeliverable = async (id: string) => {
+    if (!confirm("Delete this deliverable?")) return;
+    try {
+      const res = await fetch(`/api/projects/${project.id}/deliverables/${id}`, { method: "DELETE" });
+      if (!res.ok) { toast.error("Failed"); return; }
+      setDeliverables((p) => p.filter((d) => d.id !== id));
+    } catch { toast.error("Something went wrong"); }
+  };
+
+  const addUpdate = async () => {
+    if (!uForm.title.trim()) return;
+    setSavingU(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/updates`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(uForm) });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error || "Failed"); return; }
+      setUpdates((p) => [data, ...p]);
+      setUForm({ title: "", body: "" });
+      toast.success("Update posted");
+    } catch { toast.error("Something went wrong"); } finally { setSavingU(false); }
+  };
+
+  const deleteUpdate = async (id: string) => {
+    try {
+      const res = await fetch(`/api/projects/${project.id}/updates/${id}`, { method: "DELETE" });
+      if (!res.ok) { toast.error("Failed"); return; }
+      setUpdates((p) => p.filter((u) => u.id !== id));
+    } catch { toast.error("Something went wrong"); }
+  };
 
   const columns = useMemo(() => {
     const m = {} as Record<string, Task[]>;
@@ -223,6 +282,7 @@ export default function ProjectDetailClient({
           <Kanban<Task>
             value={columns}
             onValueChange={(next) => {
+              if (!canEditTasks) return;
               console.log("[kanban-ui] onValueChange", Object.keys(next).map(k=>k+":"+((next as any)[k]?.length??0)));
               const flat = STAGES.flatMap((s) => (next[s.key] || []).map((t) => ({ ...t, status: s.key })));
               setTasks((prev) => {
@@ -474,6 +534,114 @@ export default function ProjectDetailClient({
           </form>
         </DialogContent>
       </Dialog>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            <div className="border-b px-6 py-5">
+              <h2 className="text-base font-semibold">Deliverables</h2>
+              <p className="mt-1 text-sm text-muted-foreground">What was promised and what is done till date.</p>
+            </div>
+            <div className="p-6 space-y-4">
+              {isOwner && (
+                <div className="grid gap-3 sm:grid-cols-[1fr_120px_120px_auto] items-end">
+                  <div className="space-y-1.5">
+                    <Label>Deliverable</Label>
+                    <Input value={dForm.name} onChange={(e) => setDForm({ ...dForm, name: e.target.value })} placeholder="e.g. Website pages" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Total promised</Label>
+                    <Input type="number" min={0} value={dForm.totalPromised} onChange={(e) => setDForm({ ...dForm, totalPromised: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Done till date</Label>
+                    <Input type="number" min={0} value={dForm.doneTillDate} onChange={(e) => setDForm({ ...dForm, doneTillDate: e.target.value })} />
+                  </div>
+                  <Button onClick={addDeliverable} disabled={savingD}>{savingD ? "Adding..." : "Add"}</Button>
+                </div>
+              )}
+              <div className="overflow-x-auto rounded-xl border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/30">
+                      <TableHead className="px-4">Name</TableHead>
+                      <TableHead className="px-4 text-right">Promised</TableHead>
+                      <TableHead className="px-4 text-right">Done</TableHead>
+                      {isOwner && <TableHead className="px-4 text-right">Actions</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {deliverables.length === 0 ? (
+                      <TableRow><TableCell colSpan={isOwner ? 4 : 3} className="px-4 py-8 text-center text-sm text-muted-foreground">No deliverables yet.</TableCell></TableRow>
+                    ) : deliverables.map((d) => (
+                      <TableRow key={d.id}>
+                        <TableCell className="px-4 py-3 font-medium">{d.name}</TableCell>
+                        <TableCell className="px-4 py-3 text-right">{d.totalPromised}</TableCell>
+                        <TableCell className="px-4 py-3 text-right">
+                          {isOwner ? (
+                            <Input type="number" min={0} className="ml-auto h-8 w-24" defaultValue={d.doneTillDate}
+                              onBlur={(e) => {
+                                const val = Number(e.target.value || 0);
+                                if (val !== d.doneTillDate) updateDeliverable(d.id, { doneTillDate: val });
+                              }} />
+                          ) : d.doneTillDate}
+                        </TableCell>
+                        {isOwner && (
+                          <TableCell className="px-4 py-3 text-right">
+                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => deleteDeliverable(d.id)}>Delete</Button>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            <div className="border-b px-6 py-5">
+              <h2 className="text-base font-semibold">Updates</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Project updates shared with the team and client.</p>
+            </div>
+            <div className="p-6 space-y-4">
+              {isOwner && (
+                <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
+                  <div className="space-y-1.5">
+                    <Label>Update title</Label>
+                    <Input value={uForm.title} onChange={(e) => setUForm({ ...uForm, title: e.target.value })} placeholder="What's new?" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Details (optional)</Label>
+                    <Input value={uForm.body} onChange={(e) => setUForm({ ...uForm, body: e.target.value })} placeholder="Add more context..." />
+                  </div>
+                  <Button onClick={addUpdate} disabled={savingU}>{savingU ? "Posting..." : "Post update"}</Button>
+                </div>
+              )}
+              <div className="space-y-3">
+                {updates.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-4 text-center">No updates yet.</p>
+                ) : updates.map((u) => (
+                  <div key={u.id} className="rounded-xl border p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium">{u.title}</p>
+                        {u.body && <p className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{u.body}</p>}
+                        <p className="mt-2 text-xs text-muted-foreground">{u.createdByName || "Admin"} · {new Date(u.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+                      </div>
+                      {isOwner && (
+                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive shrink-0" onClick={() => deleteUpdate(u.id)}>Delete</Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

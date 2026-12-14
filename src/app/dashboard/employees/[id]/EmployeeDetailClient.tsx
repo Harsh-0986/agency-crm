@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
@@ -17,11 +16,8 @@ import {
   Calendar,
   User,
   Clock,
-  CheckCircle2,
   AlertCircle,
-  XCircle,
   Briefcase,
-  ListTodo,
   TrendingUp,
   Target,
 } from "lucide-react";
@@ -95,6 +91,39 @@ function fmtDate(d: string | Date | null | undefined) {
   return format(dt, "MMM d, yyyy");
 }
 
+function StatCard({ label, value, hint, icon: Icon, valueClassName }: { label: string; value: string; hint: string; icon: any; valueClassName?: string }) {
+  return (
+    <Card className="overflow-hidden">
+      <CardContent className="p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-muted-foreground">{label}</p>
+            <p className={cn("text-3xl font-semibold tracking-tight", valueClassName)}>{value}</p>
+          </div>
+          <div className="rounded-lg border bg-muted/40 p-2.5 text-muted-foreground">
+            <Icon className="h-4 w-4" />
+          </div>
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">{hint}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DetailRow({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+  return (
+    <div className="flex items-start gap-3 py-1">
+      <div className="mt-0.5 rounded-md bg-muted/50 p-1.5 text-muted-foreground">
+        <Icon className="h-3.5 w-3.5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="mt-1 text-sm font-medium break-words">{value}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function EmployeeDetailClient({
   employee,
   monthAttendances,
@@ -137,123 +166,101 @@ export default function EmployeeDetailClient({
     .slice(0, 8);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <Button variant="ghost" size="icon" onClick={() => router.push("/dashboard/employees")} className="mt-0.5 shrink-0">
+        <div className="flex items-start gap-4">
+          <Button variant="outline" size="icon" onClick={() => router.push("/dashboard/employees")} className="mt-1 shrink-0">
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{employee.name}</h1>
-              <Badge variant={employee.isActive ? "default" : "secondary"} className={employee.isActive ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" : ""}>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-3xl font-semibold tracking-tight">{employee.name}</h1>
+              <Badge variant="secondary" className={cn("border-0 px-2.5 py-1", employee.isActive ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" : "bg-muted text-muted-foreground")}>
                 {employee.isActive ? "Active" : "Inactive"}
               </Badge>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">{employee.position || "Employee"}{employee.department ? ` · ${employee.department}` : ""}</p>
+            <p className="text-sm text-muted-foreground">
+              {employee.position || "Employee"}{employee.department ? ` · ${employee.department}` : ""}{employee.employeeId ? ` · ${employee.employeeId}` : ""}
+            </p>
           </div>
         </div>
         <Button variant="outline" onClick={() => router.push("/dashboard/employees")}>Back to employees</Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Attendance rate</p>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold">{attendanceStats.attendanceRate}%</p>
-            <p className="mt-1 text-xs text-muted-foreground">This month ({attendanceStats.workingDays} recorded days)</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Hours logged</p>
-              <Clock className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold">{attendanceStats.hours.toFixed(1)}h</p>
-            <p className="mt-1 text-xs text-muted-foreground">This month (punch in/out)</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Task completion</p>
-              <Target className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold">{taskStats.completionRate}%</p>
-            <p className="mt-1 text-xs text-muted-foreground">{taskStats.completed} of {taskStats.total} tasks completed</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Overdue tasks</p>
-              <AlertCircle className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <p className={cn("mt-2 text-2xl font-semibold", taskStats.overdue > 0 && "text-red-600")}>{taskStats.overdue}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Avg progress {taskStats.avgProgress}%</p>
-          </CardContent>
-        </Card>
+        <StatCard label="Attendance rate" value={`${attendanceStats.attendanceRate}%`} hint={`This month · ${attendanceStats.workingDays} recorded day${attendanceStats.workingDays === 1 ? "" : "s"}`} icon={TrendingUp} />
+        <StatCard label="Hours logged" value={`${attendanceStats.hours.toFixed(1)}h`} hint="This month · from punch in/out" icon={Clock} />
+        <StatCard label="Task completion" value={`${taskStats.completionRate}%`} hint={`${taskStats.completed} of ${taskStats.total} tasks completed`} icon={Target} />
+        <StatCard label="Overdue tasks" value={String(taskStats.overdue)} hint={`Average progress ${taskStats.avgProgress}%`} icon={AlertCircle} valueClassName={taskStats.overdue > 0 ? "text-red-600" : undefined} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle className="text-base">Employee details</CardTitle>
-            <CardDescription>Profile and contact information.</CardDescription>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b px-6 py-5">
+            <CardTitle className="text-base font-semibold">Employee details</CardTitle>
+            <CardDescription className="mt-1">Profile and contact information.</CardDescription>
           </CardHeader>
-          <CardContent className="p-5 space-y-4 text-sm">
-            <div className="flex items-start gap-3"><User className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-muted-foreground">Employee ID</p><p className="font-medium">{employee.employeeId || "—"}</p></div></div>
-            <div className="flex items-start gap-3"><Mail className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-muted-foreground">Email</p><p className="font-medium break-all">{employee.email}</p></div></div>
-            <div className="flex items-start gap-3"><Phone className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-muted-foreground">Phone</p><p className="font-medium">{employee.phone || "—"}</p></div></div>
-            <div className="flex items-start gap-3"><Building2 className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-muted-foreground">Department</p><p className="font-medium">{employee.department || "—"}</p></div></div>
-            <div className="flex items-start gap-3"><Briefcase className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-muted-foreground">Position</p><p className="font-medium">{employee.position || "—"}</p></div></div>
-            <div className="flex items-start gap-3"><Calendar className="mt-0.5 h-4 w-4 text-muted-foreground" /><div><p className="text-muted-foreground">Hire date</p><p className="font-medium">{fmtDate(employee.hireDate)}</p></div></div>
-            <Separator />
-            <div><p className="text-muted-foreground">Address</p><p className="mt-1 font-medium">{employee.address || "—"}</p></div>
+          <CardContent className="p-6">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <DetailRow icon={User} label="Employee ID" value={employee.employeeId || "—"} />
+              <DetailRow icon={Briefcase} label="Position" value={employee.position || "—"} />
+              <DetailRow icon={Building2} label="Department" value={employee.department || "—"} />
+              <DetailRow icon={Calendar} label="Hire date" value={fmtDate(employee.hireDate)} />
+              <DetailRow icon={Mail} label="Email" value={employee.email} />
+              <DetailRow icon={Phone} label="Phone" value={employee.phone || "—"} />
+            </div>
+            <Separator className="my-6" />
+            <div className="space-y-2">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Address</p>
+              <p className="text-sm leading-6 text-foreground">{employee.address || "—"}</p>
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle className="text-base">Attendance (this month)</CardTitle>
-            <CardDescription>Summary and recent records.</CardDescription>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b px-6 py-5">
+            <CardTitle className="text-base font-semibold">Attendance (this month)</CardTitle>
+            <CardDescription className="mt-1">Summary and recent attendance records.</CardDescription>
           </CardHeader>
-          <CardContent className="p-5 space-y-5">
+          <CardContent className="p-6 space-y-6">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Present</p><p className="mt-1 text-lg font-semibold text-green-600">{attendanceStats.present}</p></div>
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Late</p><p className="mt-1 text-lg font-semibold text-yellow-600">{attendanceStats.late}</p></div>
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Absent</p><p className="mt-1 text-lg font-semibold text-red-600">{attendanceStats.absent}</p></div>
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Half day</p><p className="mt-1 text-lg font-semibold text-blue-600">{attendanceStats.halfDay}</p></div>
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">On leave</p><p className="mt-1 text-lg font-semibold text-purple-600">{attendanceStats.onLeave}</p></div>
+              {[
+                { label: "Present", value: attendanceStats.present, className: "text-green-600" },
+                { label: "Late", value: attendanceStats.late, className: "text-yellow-600" },
+                { label: "Absent", value: attendanceStats.absent, className: "text-red-600" },
+                { label: "Half day", value: attendanceStats.halfDay, className: "text-blue-600" },
+                { label: "On leave", value: attendanceStats.onLeave, className: "text-purple-600" },
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl border bg-muted/20 px-4 py-4">
+                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p className={cn("mt-2 text-2xl font-semibold tracking-tight", item.className)}>{item.value}</p>
+                </div>
+              ))}
             </div>
 
-            <div className="rounded-lg border">
+            <div className="overflow-x-auto rounded-xl border">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Punch in</TableHead>
-                    <TableHead>Punch out</TableHead>
-                    <TableHead>Hours</TableHead>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="px-4">Date</TableHead>
+                    <TableHead className="px-4">Status</TableHead>
+                    <TableHead className="px-4">Punch in</TableHead>
+                    <TableHead className="px-4">Punch out</TableHead>
+                    <TableHead className="px-4 text-right">Hours</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {monthAttendances.length === 0 ? (
-                    <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">No attendance records this month.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">No attendance records this month.</TableCell></TableRow>
                   ) : monthAttendances.slice(0, 8).map((a) => {
                     const hours = a.punchIn && a.punchOut ? calculateWorkHours(new Date(a.punchIn), new Date(a.punchOut)) : null;
                     return (
                       <TableRow key={a.id}>
-                        <TableCell className="font-medium">{fmtDate(a.date)}</TableCell>
-                        <TableCell><Badge variant="secondary" className={cn("border-0", statusStyles[a.status])}>{a.status.replace("_", " ")}</Badge></TableCell>
-                        <TableCell>{a.punchIn ? formatTime(new Date(a.punchIn)) : "—"}</TableCell>
-                        <TableCell>{a.punchOut ? formatTime(new Date(a.punchOut)) : "—"}</TableCell>
-                        <TableCell>{hours !== null ? `${hours.toFixed(1)}h` : "—"}</TableCell>
+                        <TableCell className="px-4 py-3 font-medium">{fmtDate(a.date)}</TableCell>
+                        <TableCell className="px-4 py-3"><Badge variant="secondary" className={cn("border-0", statusStyles[a.status])}>{a.status.replace("_", " ")}</Badge></TableCell>
+                        <TableCell className="px-4 py-3 text-muted-foreground">{a.punchIn ? formatTime(new Date(a.punchIn)) : "—"}</TableCell>
+                        <TableCell className="px-4 py-3 text-muted-foreground">{a.punchOut ? formatTime(new Date(a.punchOut)) : "—"}</TableCell>
+                        <TableCell className="px-4 py-3 text-right font-medium">{hours !== null ? `${hours.toFixed(1)}h` : "—"}</TableCell>
                       </TableRow>
                     );
                   })}
@@ -264,105 +271,119 @@ export default function EmployeeDetailClient({
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle className="text-base">Task performance</CardTitle>
-            <CardDescription>Assigned task breakdown.</CardDescription>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b px-6 py-5">
+            <CardTitle className="text-base font-semibold">Task performance</CardTitle>
+            <CardDescription className="mt-1">Assigned task breakdown and progress.</CardDescription>
           </CardHeader>
-          <CardContent className="p-5 space-y-4">
+          <CardContent className="p-6 space-y-6">
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Total assigned</p><p className="mt-1 text-lg font-semibold">{taskStats.total}</p></div>
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Completed</p><p className="mt-1 text-lg font-semibold text-green-600">{taskStats.completed}</p></div>
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">In progress</p><p className="mt-1 text-lg font-semibold text-blue-600">{taskStats.inProgress}</p></div>
-              <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">To do</p><p className="mt-1 text-lg font-semibold">{taskStats.todo}</p></div>
+              {[
+                { label: "Total assigned", value: taskStats.total, className: "" },
+                { label: "Completed", value: taskStats.completed, className: "text-green-600" },
+                { label: "In progress", value: taskStats.inProgress, className: "text-blue-600" },
+                { label: "To do", value: taskStats.todo, className: "" },
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl border bg-muted/20 px-4 py-4">
+                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p className={cn("mt-2 text-2xl font-semibold tracking-tight", item.className)}>{item.value}</p>
+                </div>
+              ))}
             </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Average progress</span>
-                <span className="font-medium">{taskStats.avgProgress}%</span>
+
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Average progress</span>
+                  <span className="font-medium">{taskStats.avgProgress}%</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-muted overflow-hidden">
+                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${taskStats.avgProgress}%` }} />
+                </div>
               </div>
-              <div className="h-2 rounded-full bg-muted overflow-hidden">
-                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${taskStats.avgProgress}%` }} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Completion rate</span>
-                <span className="font-medium">{taskStats.completionRate}%</span>
-              </div>
-              <div className="h-2 rounded-full bg-muted overflow-hidden">
-                <div className="h-full rounded-full bg-green-600 transition-all" style={{ width: `${taskStats.completionRate}%` }} />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Completion rate</span>
+                  <span className="font-medium">{taskStats.completionRate}%</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-muted overflow-hidden">
+                  <div className="h-full rounded-full bg-green-600 transition-all" style={{ width: `${taskStats.completionRate}%` }} />
+                </div>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle className="text-base">Assigned projects</CardTitle>
-            <CardDescription>Projects this employee is assigned to.</CardDescription>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b px-6 py-5">
+            <CardTitle className="text-base font-semibold">Assigned projects</CardTitle>
+            <CardDescription className="mt-1">Projects this employee is assigned to.</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Project</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Stage</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {employee.projectAssignments.length === 0 ? (
-                  <TableRow><TableCell colSpan={3} className="py-8 text-center text-muted-foreground">No project assignments.</TableCell></TableRow>
-                ) : employee.projectAssignments.map((a) => (
-                  <TableRow key={a.project.id} className="cursor-pointer" onClick={() => router.push(`/dashboard/projects/${a.project.id}`)}>
-                    <TableCell className="font-medium">{a.project.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{a.project.clientName || "—"}</TableCell>
-                    <TableCell><Badge variant="secondary">{a.project.stage.replace(/_/g, " ")}</Badge></TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="px-6">Project</TableHead>
+                    <TableHead className="px-6">Client</TableHead>
+                    <TableHead className="px-6">Stage</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {employee.projectAssignments.length === 0 ? (
+                    <TableRow><TableCell colSpan={3} className="px-6 py-10 text-center text-sm text-muted-foreground">No project assignments.</TableCell></TableRow>
+                  ) : employee.projectAssignments.map((a) => (
+                    <TableRow key={a.project.id} className="cursor-pointer hover:bg-muted/40" onClick={() => router.push(`/dashboard/projects/${a.project.id}`)}>
+                      <TableCell className="px-6 py-4 font-medium">{a.project.name}</TableCell>
+                      <TableCell className="px-6 py-4 text-muted-foreground">{a.project.clientName || "—"}</TableCell>
+                      <TableCell className="px-6 py-4"><Badge variant="secondary" className="border-0">{a.project.stage.replace(/_/g, " ")}</Badge></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="text-base">Recent tasks</CardTitle>
-          <CardDescription>Latest assigned tasks and their progress.</CardDescription>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b px-6 py-5">
+          <CardTitle className="text-base font-semibold">Recent tasks</CardTitle>
+          <CardDescription className="mt-1">Latest assigned tasks and their progress.</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Task</TableHead>
-                <TableHead>Project</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Due</TableHead>
-                <TableHead className="text-right">Progress</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentTasks.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No assigned tasks.</TableCell></TableRow>
-              ) : recentTasks.map((task) => {
-                const overdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== "COMPLETED";
-                return (
-                  <TableRow key={task.id} className="cursor-pointer" onClick={() => router.push(`/dashboard/projects/${task.projectId}/tasks/${task.id}`)}>
-                    <TableCell className="font-medium">{task.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{task.project.name}</TableCell>
-                    <TableCell><Badge variant="secondary">{taskStatusLabel[task.status] || task.status}</Badge></TableCell>
-                    <TableCell><Badge variant="secondary" className={cn("border-0", priorityStyles[task.priority])}>{task.priority}</Badge></TableCell>
-                    <TableCell className={cn(overdue && "text-red-600 font-medium")}>{fmtDate(task.dueDate)}</TableCell>
-                    <TableCell className="text-right">{task.percentComplete}%</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/30">
+                  <TableHead className="px-6">Task</TableHead>
+                  <TableHead className="px-6">Project</TableHead>
+                  <TableHead className="px-6">Status</TableHead>
+                  <TableHead className="px-6">Priority</TableHead>
+                  <TableHead className="px-6">Due</TableHead>
+                  <TableHead className="px-6 text-right">Progress</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentTasks.length === 0 ? (
+                  <TableRow><TableCell colSpan={6} className="px-6 py-10 text-center text-sm text-muted-foreground">No assigned tasks.</TableCell></TableRow>
+                ) : recentTasks.map((task) => {
+                  const overdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== "COMPLETED";
+                  return (
+                    <TableRow key={task.id} className="cursor-pointer hover:bg-muted/40" onClick={() => router.push(`/dashboard/projects/${task.projectId}/tasks/${task.id}`)}>
+                      <TableCell className="px-6 py-4 font-medium">{task.name}</TableCell>
+                      <TableCell className="px-6 py-4 text-muted-foreground">{task.project.name}</TableCell>
+                      <TableCell className="px-6 py-4"><Badge variant="secondary" className="border-0">{taskStatusLabel[task.status] || task.status}</Badge></TableCell>
+                      <TableCell className="px-6 py-4"><Badge variant="secondary" className={cn("border-0", priorityStyles[task.priority])}>{task.priority}</Badge></TableCell>
+                      <TableCell className={cn("px-6 py-4 text-muted-foreground", overdue && "text-red-600 font-medium")}>{fmtDate(task.dueDate)}</TableCell>
+                      <TableCell className="px-6 py-4 text-right font-medium">{task.percentComplete}%</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

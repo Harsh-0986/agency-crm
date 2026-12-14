@@ -48,13 +48,29 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
         token.employeeId = user.employeeId;
         token.mustChangePassword = user.mustChangePassword;
       }
+
+      // Refresh mutable fields from DB on session update or when flagged
+      if (trigger === "update" && token.id) {
+        const dbUser = await db.user.findUnique({
+          where: { id: token.id as string },
+          select: { role: true, employeeId: true, mustChangePassword: true, isActive: true, name: true, email: true },
+        });
+        if (dbUser) {
+          token.role = dbUser.role;
+          token.employeeId = dbUser.employeeId ?? undefined;
+          token.mustChangePassword = dbUser.mustChangePassword;
+          token.name = dbUser.name;
+          token.email = dbUser.email;
+        }
+      }
+
       return token;
     },
     async session({ session, token }) {

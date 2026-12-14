@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +13,7 @@ import { toast } from "sonner";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
+  const { update } = useSession();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -55,6 +57,8 @@ export default function ChangePasswordPage() {
       }
 
       toast.success("Password changed successfully!");
+      // Refresh JWT so mustChangePassword is updated
+      await update();
       router.push("/dashboard");
       router.refresh();
     } catch {
@@ -174,10 +178,18 @@ export default function ChangePasswordPage() {
           </form>
         </CardContent>
 
-        <CardFooter className="flex flex-col space-y-4 pt-0 border-t">
+        <CardFooter className="flex flex-col gap-3 pt-0 border-t">
           <p className="text-center text-sm text-muted-foreground">
             Your new password will be used for all future logins
           </p>
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            onClick={() => signOut({ callbackUrl: "/login" })}
+          >
+            Sign out
+          </Button>
         </CardFooter>
       </Card>
     </div>

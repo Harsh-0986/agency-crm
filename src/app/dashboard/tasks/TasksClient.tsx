@@ -181,7 +181,7 @@ export default function TasksClient({
               <List className="mr-1.5 h-4 w-4" /> List
             </Button>
           </div>
-          {canEditTasks && (
+          {isOwner && (
             <Button onClick={() => { setForm(emptyTask); setOpen(true); }}>
               <Plus className="mr-2 h-4 w-4" /> New task
             </Button>

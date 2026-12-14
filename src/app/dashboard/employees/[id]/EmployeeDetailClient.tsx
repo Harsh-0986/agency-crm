@@ -200,8 +200,8 @@ export default function EmployeeDetailClient({
             <CardTitle className="text-base font-semibold">Employee details</CardTitle>
             <CardDescription className="mt-1">Profile and contact information.</CardDescription>
           </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid gap-5 sm:grid-cols-2">
+          <CardContent className="p-6 sm:p-8">
+            <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
               <DetailRow icon={User} label="Employee ID" value={employee.employeeId || "—"} />
               <DetailRow icon={Briefcase} label="Position" value={employee.position || "—"} />
               <DetailRow icon={Building2} label="Department" value={employee.department || "—"} />
@@ -209,8 +209,8 @@ export default function EmployeeDetailClient({
               <DetailRow icon={Mail} label="Email" value={employee.email} />
               <DetailRow icon={Phone} label="Phone" value={employee.phone || "—"} />
             </div>
-            <Separator className="my-6" />
-            <div className="space-y-2">
+            <Separator className="my-8" />
+            <div className="space-y-3">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Address</p>
               <p className="text-sm leading-6 text-foreground">{employee.address || "—"}</p>
             </div>

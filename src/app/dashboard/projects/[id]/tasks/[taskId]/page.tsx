@@ -19,17 +19,23 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 }
 
 async function TaskData({ projectId, taskId, session }: { projectId: string; taskId: string; session: any }) {
+  const isOwner = session.user.role === "OWNER";
   const project = await db.project.findUnique({
     where: { id: projectId },
     include: { assignments: { select: { userId: true } } },
   });
   if (!project) notFound();
 
-  // All logged-in users can read projects/tasks.
+  const isAssignedToProject = project.assignments.some((a) => a.userId === session.user.id);
+  if (!isOwner && !isAssignedToProject) redirect("/dashboard/projects");
 
   const [task, auditLogs] = await Promise.all([
     db.task.findFirst({
-      where: { id: taskId, projectId },
+      where: {
+        id: taskId,
+        projectId,
+        ...(isOwner ? {} : { assignments: { some: { userId: session.user.id } } }),
+      },
       include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     }),
     db.auditLog.findMany({
@@ -40,11 +46,13 @@ async function TaskData({ projectId, taskId, session }: { projectId: string; tas
   ]);
   if (!task) notFound();
 
-  const employees = await db.user.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, email: true },
-  });
+  const employees = isOwner
+    ? await db.user.findMany({
+        where: { isActive: true },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, email: true },
+      })
+    : [];
 
   return <TaskDetailClient session={session} project={{ id: project.id, name: project.name }} task={task as any} employees={employees} auditLogs={auditLogs as any} />;
 }

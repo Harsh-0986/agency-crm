@@ -149,19 +149,12 @@ export default function DashboardLayout({ children, session }: DashboardLayoutPr
           <SidebarMenu>
             <SidebarMenuItem>
               <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <SidebarMenuButton
-                      size="lg"
-                      className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                    />
-                  }
-                >
+                <DropdownMenuTrigger className="flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0">
                   <Avatar className="size-8 rounded-lg">
                     <AvatarImage src={session.user.image ?? undefined} alt={session.user.name ?? "User"} />
                     <AvatarFallback className="rounded-lg text-xs">{initials}</AvatarFallback>
                   </Avatar>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
+                  <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                     <span className="truncate font-medium">{session.user.name ?? "User"}</span>
                     <span className="truncate text-xs text-muted-foreground">{session.user.email ?? ""}</span>
                   </div>

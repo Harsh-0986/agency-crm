@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -13,9 +13,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { Plus, MoreHorizontal, LayoutGrid, List, Pencil, Trash2, FolderKanban } from "lucide-react";
+import { Plus, MoreHorizontal, LayoutGrid, List, Pencil, Trash2, IndianRupee } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Session } from "next-auth";
+import { Kanban, KanbanBoard, KanbanColumn, KanbanColumnContent, KanbanItem, KanbanItemHandle, KanbanOverlay } from "@/components/reui/kanban";
+import { Frame, FrameHeader, FramePanel, FrameTitle } from "@/components/reui/frame";
 
 type Stage = "TODO" | "IN_PROGRESS" | "IN_MEETING" | "IN_REVIEW" | "COMPLETED";
 type PaymentStatus = "PENDING" | "PARTIAL" | "PAID";
@@ -37,12 +39,12 @@ type Project = {
   _count?: { tasks: number };
 };
 
-const STAGES: { key: Stage; label: string }[] = [
-  { key: "TODO", label: "Todo" },
-  { key: "IN_PROGRESS", label: "In Progress" },
-  { key: "IN_MEETING", label: "In Meeting" },
-  { key: "IN_REVIEW", label: "In Review" },
-  { key: "COMPLETED", label: "Completed" },
+const STAGES: { key: Stage; label: string; dot: string }[] = [
+  { key: "TODO", label: "Todo", dot: "bg-zinc-400" },
+  { key: "IN_PROGRESS", label: "In Progress", dot: "bg-blue-500" },
+  { key: "IN_MEETING", label: "In Meeting", dot: "bg-amber-500" },
+  { key: "IN_REVIEW", label: "In Review", dot: "bg-violet-500" },
+  { key: "COMPLETED", label: "Completed", dot: "bg-emerald-500" },
 ];
 
 const stageBadge: Record<Stage, string> = {
@@ -91,16 +93,21 @@ export default function ProjectsClient({
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
 
+  const columns = useMemo(() => {
+    const m = {} as Record<string, Project[]>;
+    for (const s of STAGES) m[s.key] = [];
+    for (const p of projects) {
+      (m[p.stage] ||= []).push(p);
+    }
+    return m;
+  }, [projects]);
+
   const refresh = async () => {
     const res = await fetch("/api/projects", { cache: "no-store" });
     if (res.ok) setProjects(await res.json());
   };
 
-  const openCreate = () => {
-    setEditing(null);
-    setForm(emptyForm);
-    setOpen(true);
-  };
+  const openCreate = () => { setEditing(null); setForm(emptyForm); setOpen(true); };
 
   const openEdit = (p: Project) => {
     setEditing(p);
@@ -124,29 +131,20 @@ export default function ProjectsClient({
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = {
-        ...form,
-        amountRs: form.amountRs === "" ? null : Number(form.amountRs),
-      };
+      const payload = { ...form, amountRs: form.amountRs === "" ? null : Number(form.amountRs) };
       const res = await fetch(editing ? `/api/projects/${editing.id}` : "/api/projects", {
         method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Failed to save project");
-        return;
-      }
+      if (!res.ok) { toast.error(data.error || "Failed to save project"); return; }
       toast.success(editing ? "Project updated" : "Project created");
       setOpen(false);
       await refresh();
       router.refresh();
-    } catch {
-      toast.error("Something went wrong");
-    } finally {
-      setSaving(false);
-    }
+    } catch { toast.error("Something went wrong"); }
+    finally { setSaving(false); }
   };
 
   const remove = async (id: string) => {
@@ -154,25 +152,22 @@ export default function ProjectsClient({
     const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
     if (!res.ok) { toast.error("Failed to delete project"); return; }
     toast.success("Project deleted");
-    await refresh();
+    setProjects((prev) => prev.filter((p) => p.id !== id));
     router.refresh();
   };
 
-  const moveStage = async (p: Project, stage: Stage) => {
-    const res = await fetch(`/api/projects/${p.id}`, {
+  const moveStage = async (id: string, stage: Stage) => {
+    setProjects((prev) => prev.map((x) => (x.id === id ? { ...x, stage } : x)));
+    const res = await fetch(`/api/projects/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ stage }),
     });
-    if (!res.ok) { toast.error("Failed to move project"); return; }
-    await refresh();
+    if (!res.ok) { toast.error("Failed to move project"); await refresh(); }
   };
 
   const toggleAssignee = (id: string) => {
-    setForm((f) => ({
-      ...f,
-      assigneeIds: f.assigneeIds.includes(id) ? f.assigneeIds.filter((x) => x !== id) : [...f.assigneeIds, id],
-    }));
+    setForm((f) => ({ ...f, assigneeIds: f.assigneeIds.includes(id) ? f.assigneeIds.filter((x) => x !== id) : [...f.assigneeIds, id] }));
   };
 
   return (
@@ -181,7 +176,7 @@ export default function ProjectsClient({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {isOwner ? "Manage projects, assignments, and delivery stages." : "Projects assigned to you."}
+            {isOwner ? "Manage projects, assignments, and delivery stages. Drag cards to move." : "Projects assigned to you."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -202,60 +197,102 @@ export default function ProjectsClient({
       </div>
 
       {view === "kanban" ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          {STAGES.map((col) => {
-            const items = projects.filter((p) => p.stage === col.key);
-            return (
-              <Card key={col.key} className="min-w-0">
-                <CardHeader className="border-b pb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-sm font-medium">{col.label}</CardTitle>
-                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums">{items.length}</span>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-3 space-y-3 min-h-[120px]">
-                  {items.length === 0 ? (
-                    <p className="px-1 py-6 text-center text-xs text-muted-foreground">No projects</p>
-                  ) : items.map((p) => (
-                    <div key={p.id} className="rounded-xl border bg-card p-3 shadow-sm">
-                      <div className="flex items-start justify-between gap-2">
-                        <Link href={`/dashboard/projects/${p.id}`} className="min-w-0 flex-1">
-                          <p className="text-sm font-medium leading-5 hover:underline">{p.name}</p>
-                          {p.clientName && <p className="mt-1 text-xs text-muted-foreground truncate">{p.clientName}</p>}
-                        </Link>
-                        {isOwner && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => openEdit(p)}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              {STAGES.filter(s => s.key !== p.stage).map(s => (
-                                <DropdownMenuItem key={s.key} onClick={() => moveStage(p, s.key)}>Move to {s.label}</DropdownMenuItem>
-                              ))}
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem onClick={() => remove(p.id)} className="text-red-600 focus:text-red-600"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                      </div>
-                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className={cn("text-[10px]", paymentBadge[p.paymentStatus])}>{p.paymentStatus}</Badge>
-                        {p.amountRs != null && <span className="text-[11px] text-muted-foreground tabular-nums">₹{p.amountRs.toLocaleString()}</span>}
-                      </div>
-                      <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
-                        <span>{p._count?.tasks ?? 0} tasks</span>
-                        <span className="truncate max-w-[120px]">{p.assignments.map(a => a.user.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            );
-          })}
+        <div className="overflow-x-auto pb-2">
+          <Kanban<Project>
+            value={columns}
+            onValueChange={(next) => {
+              const flat = STAGES.flatMap((s) => next[s.key] || []);
+              setProjects(flat);
+            }}
+            getItemValue={(item) => item.id}
+            onValueCommit={(_value, meta) => {
+              if (meta.kind === "item" && meta.activeContainer !== meta.overContainer) {
+                void moveStage(meta.event.active.id as string, meta.overContainer as Stage);
+              }
+            }}
+            className="min-w-[1180px]"
+          >
+            <KanbanBoard className="grid-cols-5 gap-4 auto-rows-fr">
+              {STAGES.map((col) => {
+                const items = columns[col.key] || [];
+                return (
+                  <KanbanColumn key={col.key} value={col.key} disabled={!isOwner}>
+                    <Frame spacing="sm" className="h-full min-h-[320px]">
+                      <FrameHeader className="flex flex-row items-center gap-2 px-3 py-2.5">
+                        <div className={cn("size-2.5 rounded-full", col.dot)} />
+                        <FrameTitle className="text-sm font-medium">{col.label}</FrameTitle>
+                        <Badge variant="outline" className="ml-auto tabular-nums text-[10px] px-1.5 py-0">
+                          {items.length}
+                        </Badge>
+                      </FrameHeader>
+                      <KanbanColumnContent value={col.key} className="flex flex-col gap-2.5 p-2">
+                        {items.length === 0 ? (
+                          <div className="flex h-24 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">
+                            No projects
+                          </div>
+                        ) : items.map((p) => (
+                          <KanbanItem key={p.id} value={p.id} disabled={!isOwner}>
+                            <KanbanItemHandle className="block">
+                              <Frame variant="ghost" spacing="sm" className="p-0">
+                                <FramePanel className="p-3 hover:bg-muted/30 transition-colors">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                      <Link
+                                        href={`/dashboard/projects/${p.id}`}
+                                        className="block text-sm font-medium leading-5 hover:underline"
+                                        onPointerDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        {p.name}
+                                      </Link>
+                                      {p.clientName && <p className="mt-1 text-xs text-muted-foreground truncate">{p.clientName}</p>}
+                                    </div>
+                                    {isOwner && (
+                                      <div onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                                        <DropdownMenu>
+                                          <DropdownMenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+                                            <MoreHorizontal className="h-4 w-4" />
+                                          </DropdownMenuTrigger>
+                                          <DropdownMenuContent align="end">
+                                            <DropdownMenuItem onClick={() => openEdit(p)}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                            {STAGES.filter((s) => s.key !== p.stage).map((s) => (
+                                              <DropdownMenuItem key={s.key} onClick={() => moveStage(p.id, s.key)}>Move to {s.label}</DropdownMenuItem>
+                                            ))}
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem onClick={() => remove(p.id)} className="text-red-600 focus:text-red-600"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                                          </DropdownMenuContent>
+                                        </DropdownMenu>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                                    <Badge variant="outline" className={cn("text-[10px]", paymentBadge[p.paymentStatus])}>{p.paymentStatus}</Badge>
+                                    {p.amountRs != null && (
+                                      <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground tabular-nums">
+                                        <IndianRupee className="h-3 w-3" />{p.amountRs.toLocaleString()}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                                    <span>{p._count?.tasks ?? 0} tasks</span>
+                                    <span className="truncate max-w-[120px]">{p.assignments.map((a) => a.user.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
+                                  </div>
+                                </FramePanel>
+                              </Frame>
+                            </KanbanItemHandle>
+                          </KanbanItem>
+                        ))}
+                      </KanbanColumnContent>
+                    </Frame>
+                  </KanbanColumn>
+                );
+              })}
+            </KanbanBoard>
+            <KanbanOverlay className="rounded-md" />
+          </Kanban>
         </div>
       ) : (
         <Card>
@@ -285,15 +322,15 @@ export default function ProjectsClient({
                       </TableCell>
                       <TableCell className="text-muted-foreground">{p.clientName || "—"}</TableCell>
                       <TableCell className="text-muted-foreground">{p.ownerName || "—"}</TableCell>
-                      <TableCell><Badge variant="outline" className={cn(stageBadge[p.stage])}>{STAGES.find(s=>s.key===p.stage)?.label}</Badge></TableCell>
+                      <TableCell><Badge variant="outline" className={cn(stageBadge[p.stage])}>{STAGES.find((s) => s.key === p.stage)?.label}</Badge></TableCell>
                       <TableCell><Badge variant="outline" className={cn(paymentBadge[p.paymentStatus])}>{p.paymentStatus}</Badge></TableCell>
                       <TableCell className="text-right tabular-nums">{p.amountRs != null ? `₹${p.amountRs.toLocaleString()}` : "—"}</TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{p.assignments.map(a=>a.user.name.split(" ")[0]).join(", ") || "—"}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">{p.assignments.map((a) => a.user.name.split(" ")[0]).join(", ") || "—"}</TableCell>
                       {isOwner && (
                         <TableCell className="text-right">
                           <DropdownMenu>
-                            <DropdownMenuTrigger>
-                              <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
+                            <DropdownMenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+                              <MoreHorizontal className="h-4 w-4" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onClick={() => openEdit(p)}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
@@ -348,7 +385,7 @@ export default function ProjectsClient({
                 <Select value={form.stage} onValueChange={(v) => setForm({ ...form, stage: v as Stage })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {STAGES.map(s => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
+                    {STAGES.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -377,12 +414,7 @@ export default function ProjectsClient({
                   <p className="text-sm text-muted-foreground">No employees available.</p>
                 ) : employees.map((emp) => (
                   <label key={emp.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={form.assigneeIds.includes(emp.id)}
-                      onChange={() => toggleAssignee(emp.id)}
-                      className="rounded border-input"
-                    />
+                    <input type="checkbox" checked={form.assigneeIds.includes(emp.id)} onChange={() => toggleAssignee(emp.id)} className="rounded border-input" />
                     <span className="truncate">{emp.name}</span>
                   </label>
                 ))}

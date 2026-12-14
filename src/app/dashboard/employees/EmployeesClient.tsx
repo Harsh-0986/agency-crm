@@ -283,7 +283,7 @@ export default function EmployeesClient({ session, employees: initialEmployees }
                   </TableRow>
                 ) : (
                   employees.map((employee) => (
-                    <TableRow key={employee.id}>
+                    <TableRow key={employee.id} className="cursor-pointer hover:bg-muted/40" onClick={() => router.push(`/dashboard/employees/${employee.id}`)}>
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -292,7 +292,7 @@ export default function EmployeesClient({ session, employees: initialEmployees }
                             </span>
                           </div>
                           <div>
-                            <p>{employee.name}</p>
+                            <p className="hover:underline underline-offset-4">{employee.name}</p>
                             <p className="text-xs text-muted-foreground font-mono">
                               {employee.employeeId || "No ID"}
                             </p>
@@ -343,7 +343,7 @@ export default function EmployeesClient({ session, employees: initialEmployees }
                           {employee.isActive ? "Active" : "Inactive"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
                                 <MoreHorizontal className="h-4 w-4" />

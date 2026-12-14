@@ -19,11 +19,8 @@ export default async function TasksPage() {
 }
 
 async function TasksData({ session }: { session: any }) {
-  const isOwner = session.user.role === "OWNER";
-
   const [tasks, projects] = await Promise.all([
     db.task.findMany({
-      where: isOwner ? {} : { project: { assignments: { some: { userId: session.user.id } } } },
       orderBy: { createdAt: "desc" },
       include: {
         assignments: { include: { user: { select: { id: true, name: true, email: true } } } },
@@ -31,7 +28,6 @@ async function TasksData({ session }: { session: any }) {
       },
     }),
     db.project.findMany({
-      where: isOwner ? {} : { assignments: { some: { userId: session.user.id } } },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

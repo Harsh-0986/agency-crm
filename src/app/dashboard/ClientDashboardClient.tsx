@@ -58,7 +58,7 @@ export default function ClientDashboardClient({ session, projects }: { session: 
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="secondary" className="border-0 w-fit">{project.stage.replace(/_/g, " ")}</Badge>
-                <Link href={`/dashboard/projects/${project.id}/comments`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">Comments</Link>
+                <Link href={`/dashboard/projects/${project.id}/comments`} className="inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent">Comments</Link>
               </div>
             </div>
           </CardHeader>

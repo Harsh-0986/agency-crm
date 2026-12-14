@@ -16,7 +16,7 @@ export default auth((req) => {
   }
 
   // Redirect to change-password if mustChangePassword is true and not on change-password page
-  if (isLoggedIn && req.auth.user.mustChangePassword && !isOnChangePassword) {
+  if (isLoggedIn && req.auth?.user.mustChangePassword && !isOnChangePassword) {
     return NextResponse.redirect(new URL("/change-password", req.nextUrl));
   }
 

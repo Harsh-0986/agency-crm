@@ -70,16 +70,10 @@ const employeeSchema = z.object({
 
 type EmployeeFormData = z.infer<typeof employeeSchema>;
 
+import type { Session } from "next-auth";
+
 interface EmployeesClientProps {
-  session: {
-    user: {
-      id: string;
-      name: string;
-      email: string;
-      role: "OWNER" | "EMPLOYEE";
-      employeeId?: string;
-    };
-  };
+  session: Session;
   employees: Array<{
     id: string;
     name: string;
@@ -339,7 +333,7 @@ export default function EmployeesClient({ session, employees: initialEmployees }
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
+                        <DropdownMenuTrigger>
                           <Button variant="ghost" size="icon" className="h-8 w-8">
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>

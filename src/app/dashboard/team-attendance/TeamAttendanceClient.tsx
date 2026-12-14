@@ -20,17 +20,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ChevronLeft, ChevronRight, Users, Clock, CheckCircle, AlertCircle, MinusCircle, Calendar, Download, Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate, formatTime, calculateWorkHours } from "@/lib/utils";
+import type { Session } from "next-auth";
 
 interface TeamAttendanceClientProps {
-  session: {
-    user: {
-      id: string;
-      name: string;
-      email: string;
-      role: "OWNER" | "EMPLOYEE";
-      employeeId?: string;
-    };
-  };
+  session: Session;
   employees: Array<{
     id: string;
     name: string;

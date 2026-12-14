@@ -9,17 +9,10 @@ import { Separator } from "@/components/ui/separator";
 import { Clock, CheckCircle, AlertCircle, MinusCircle, Calendar, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate, formatTime, calculateWorkHours } from "@/lib/utils";
+import type { Session } from "next-auth";
 
 interface DashboardClientProps {
-  session: {
-    user: {
-      id: string;
-      name: string;
-      email: string;
-      role: "OWNER" | "EMPLOYEE";
-      employeeId?: string;
-    };
-  };
+  session: Session;
   recentAttendance: Array<{
     id: string;
     date: Date;
@@ -109,7 +102,7 @@ export default function DashboardClient({
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground mt-1">
-          Welcome back, {session.user.name}. Here's your attendance overview.
+          Welcome back, {session.user.name ?? "User"}. Here's your attendance overview.
         </p>
       </div>
 

@@ -4,23 +4,16 @@ import { useState } from "react";
 import { format, isToday, isYesterday, startOfWeek, endOfWeek, eachDayOfInterval } from "date-fns";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChevronLeft, ChevronRight, Calendar, Clock, CheckCircle, AlertCircle, MinusCircle, Calendar as CalendarIcon, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate, formatTime, calculateWorkHours } from "@/lib/utils";
+import type { Session } from "next-auth";
 
 interface AttendanceClientProps {
-  session: {
-    user: {
-      id: string;
-      name: string;
-      email: string;
-      role: "OWNER" | "EMPLOYEE";
-      employeeId?: string;
-    };
-  };
+  session: Session;
   attendance: Array<{
     id: string;
     date: Date;
@@ -358,7 +351,8 @@ export default function AttendanceClient({
               <Button variant="outline" onClick={() => setShowDetail(false)}>
                 Close
               </Button>
-            </CardFooter          </Card>
+            </CardFooter>
+          </Card>
         </div>
       )}
     </div>

@@ -45,6 +45,7 @@ model User {
   createdById   String?
   projectAssignments ProjectAssignment[]
   taskAssignments    TaskAssignment[]
+  notifications      Notification[]
 }
 
 model Attendance {
@@ -131,6 +132,7 @@ model Project {
   tasks         Task[]
   deliverables  Deliverable[]
   updates       ProjectUpdate[]
+  comments      ProjectComment[]
 }
 
 model ProjectAssignment {
@@ -226,4 +228,34 @@ model ProjectUpdate {
 
   @@index([projectId])
   @@index([createdAt])
+}
+
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String?
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+}
+
+model ProjectComment {
+  id         String   @id @default(cuid())
+  projectId  String
+  userId     String?
+  userName   String
+  userRole   String
+  body       String
+  createdAt  DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
 }

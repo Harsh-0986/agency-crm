@@ -43,6 +43,7 @@ import {
   ListTodo,
   Archive,
   ContactRound,
+  Bell,
 } from "lucide-react";
 import type { Session } from "next-auth";
 

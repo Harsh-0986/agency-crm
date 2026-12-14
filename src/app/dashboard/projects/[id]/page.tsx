@@ -29,6 +29,7 @@ async function ProjectData({ id, session }: { id: string; session: any }) {
       assignments: { include: { user: { select: { id: true, name: true, email: true, role: true, phone: true } } } },
       deliverables: { orderBy: { createdAt: "asc" } },
       updates: { orderBy: { createdAt: "desc" } },
+      comments: { orderBy: { createdAt: "asc" }, take: 200 },
     },
   });
 
@@ -68,6 +69,7 @@ async function ProjectData({ id, session }: { id: string; session: any }) {
         assignments: [],
         deliverables: project.deliverables,
         updates: project.updates,
+        comments: project.comments,
         tasks,
         ownerName: null,
         reference: null,

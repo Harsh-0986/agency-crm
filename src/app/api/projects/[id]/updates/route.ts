@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getProjectAccess } from "@/lib/project-access";
+import { notifyProjectClients } from "@/lib/notifications";
 
 const schema = z.object({
   title: z.string().min(1),
@@ -42,6 +43,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         createdByName: (access as any).userName ?? null,
       },
     });
+    await notifyProjectClients({
+      projectId: id,
+      title: "New project update",
+      body: item.title,
+      href: `/dashboard/projects/${id}`,
+      excludeUserId: access.userId,
+    }).catch(() => null);
+
     return NextResponse.json(item, { status: 201 });
   } catch (e) {
     console.error("Updates POST error:", e);

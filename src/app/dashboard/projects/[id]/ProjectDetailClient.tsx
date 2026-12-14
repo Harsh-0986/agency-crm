@@ -116,6 +116,9 @@ export default function ProjectDetailClient({
   const [saving, setSaving] = useState(false);
   const [deliverables, setDeliverables] = useState<any[]>((project as any).deliverables || []);
   const [updates, setUpdates] = useState<any[]>((project as any).updates || []);
+  const [comments, setComments] = useState<any[]>((project as any).comments || []);
+  const [commentBody, setCommentBody] = useState("");
+  const [savingComment, setSavingComment] = useState(false);
   const [dForm, setDForm] = useState({ name: "", totalPromised: "0", doneTillDate: "0" });
   const [uForm, setUForm] = useState({ title: "", body: "" });
   const [savingD, setSavingD] = useState(false);
@@ -170,6 +173,27 @@ export default function ProjectDetailClient({
       const res = await fetch(`/api/projects/${project.id}/updates/${id}`, { method: "DELETE" });
       if (!res.ok) { toast.error("Failed"); return; }
       setUpdates((p) => p.filter((u) => u.id !== id));
+    } catch { toast.error("Something went wrong"); }
+  };
+
+  const addComment = async () => {
+    const body = commentBody.trim();
+    if (!body) return;
+    setSavingComment(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/comments`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error || "Failed"); return; }
+      setComments((p) => [...p, data]);
+      setCommentBody("");
+    } catch { toast.error("Something went wrong"); } finally { setSavingComment(false); }
+  };
+
+  const deleteComment = async (id: string) => {
+    try {
+      const res = await fetch(`/api/projects/${project.id}/comments/${id}`, { method: "DELETE" });
+      if (!res.ok) { toast.error("Failed"); return; }
+      setComments((p) => p.filter((c) => c.id !== id));
     } catch { toast.error("Something went wrong"); }
   };
 
@@ -456,6 +480,45 @@ export default function ProjectDetailClient({
           </CardContent>
         </Card>
       )}
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          <div className="border-b px-6 py-5">
+            <h2 className="text-base font-semibold">Comments</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Discuss this project with the team and client.</p>
+          </div>
+          <div className="p-6 space-y-4">
+            <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+              {comments.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No comments yet.</p>
+              ) : comments.map((c) => {
+                const mine = c.userId === (session.user as any).id;
+                return (
+                  <div key={c.id} className={"rounded-xl border p-4 " + (mine ? "bg-muted/20" : "")}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm font-medium">{c.userName}</p>
+                          <span className="text-[11px] text-muted-foreground rounded-full border px-2 py-0.5">{c.userRole}</span>
+                        </div>
+                        <p className="mt-2 text-sm text-muted-foreground whitespace-pre-wrap">{c.body}</p>
+                        <p className="mt-2 text-xs text-muted-foreground">{new Date(c.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+                      </div>
+                      {(isOwner || mine) && (
+                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive shrink-0" onClick={() => deleteComment(c.id)}>Delete</Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex gap-2">
+              <Input value={commentBody} onChange={(e) => setCommentBody(e.target.value)} placeholder="Write a comment..." onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addComment(); } }} />
+              <Button onClick={addComment} disabled={savingComment || !commentBody.trim()}>{savingComment ? "Posting..." : "Send"}</Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">

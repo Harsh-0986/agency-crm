@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getProjectAccess } from "@/lib/project-access";
 import { logAudit } from "@/lib/audit";
+import { notifyProjectClients } from "@/lib/notifications";
 
 const schema = z.object({
   name: z.string().min(1),
@@ -82,6 +83,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       actorName: (access as any).userName ?? null,
       details: { projectId: id, name: task.name, status: task.status, priority: task.priority },
     });
+
+    await notifyProjectClients({
+      projectId: id,
+      title: "New task added",
+      body: `"${task.name}" was added.`,
+      href: `/dashboard/projects/${id}`,
+      excludeUserId: access.userId,
+    }).catch(() => null);
 
     return NextResponse.json(task, { status: 201 });
   } catch (e) {

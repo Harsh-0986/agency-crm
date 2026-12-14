@@ -43,7 +43,7 @@ model User {
   createdBy     User?     @relation("CreatedEmployees", fields: [createdById], references: [id])
   createdById   String?
   projectAssignments ProjectAssignment[]
-  assignedTasks Task[] @relation("TaskAssignee")
+  taskAssignments    TaskAssignment[]
 }
 
 model Attendance {
@@ -154,13 +154,25 @@ model Task {
   remarks         String?
   links           String?
   content         String?
-  assignedToId    String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
   project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assignedTo  User?   @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignments TaskAssignment[]
 
   @@index([projectId])
-  @@index([assignedToId])
+}
+
+model TaskAssignment {
+  id        String   @id @default(cuid())
+  taskId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([taskId])
+  @@index([userId])
 }

@@ -87,7 +87,7 @@ export default function DashboardLayout({ children, session }: DashboardLayoutPr
     <SidebarProvider>
       <Sidebar collapsible="icon" className="border-r border-sidebar-border">
         <SidebarHeader className="h-14 border-b border-sidebar-border px-3">
-          <div className="flex h-full items-center gap-2 px-1">
+          <div className="flex h-full items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Building2 className="size-4" />
             </div>
@@ -98,7 +98,7 @@ export default function DashboardLayout({ children, session }: DashboardLayoutPr
           </div>
         </SidebarHeader>
 
-        <SidebarContent className="px-2 py-2">
+        <SidebarContent>
           <SidebarGroup>
             <SidebarGroupLabel>Workspace</SidebarGroupLabel>
             <SidebarGroupContent>

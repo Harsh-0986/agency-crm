@@ -26,7 +26,7 @@ async function ProjectData({ id, session }: { id: string; session: any }) {
       assignments: { include: { user: { select: { id: true, name: true, email: true } } } },
       tasks: {
         orderBy: { createdAt: "desc" },
-        include: { assignedTo: { select: { id: true, name: true, email: true } } },
+        include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
       },
     },
   });

@@ -13,7 +13,7 @@ const schema = z.object({
   remarks: z.string().optional(),
   links: z.string().optional(),
   content: z.string().optional(),
-  assignedToId: z.string().nullable().optional(),
+  assigneeIds: z.array(z.string()).optional(),
 });
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const tasks = await db.task.findMany({
       where: { projectId: id },
       orderBy: { createdAt: "desc" },
-      include: { assignedTo: { select: { id: true, name: true, email: true } } },
+      include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     });
     return NextResponse.json(tasks);
   } catch (e) {
@@ -58,9 +58,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         remarks: d.remarks || null,
         links: d.links || null,
         content: d.content || null,
-        assignedToId: d.assignedToId || null,
+        assignments: d.assigneeIds?.length ? { create: d.assigneeIds.map((userId) => ({ userId })) } : undefined,
       },
-      include: { assignedTo: { select: { id: true, name: true, email: true } } },
+      include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     });
 
     return NextResponse.json(task, { status: 201 });

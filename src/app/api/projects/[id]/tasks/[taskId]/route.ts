@@ -13,7 +13,7 @@ const schema = z.object({
   remarks: z.string().optional(),
   links: z.string().optional(),
   content: z.string().optional(),
-  assignedToId: z.string().nullable().optional(),
+  assigneeIds: z.array(z.string()).optional(),
 });
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string; taskId: string }> }) {
@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const task = await db.task.findFirst({
       where: { id: taskId, projectId: id },
-      include: { assignedTo: { select: { id: true, name: true, email: true } } },
+      include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     });
     if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json(task);
@@ -56,12 +56,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (d.remarks !== undefined) data.remarks = d.remarks || null;
     if (d.links !== undefined) data.links = d.links || null;
     if (d.content !== undefined) data.content = d.content || null;
-    if (d.assignedToId !== undefined) data.assignedToId = d.assignedToId || null;
+    if (d.assigneeIds !== undefined) {
+      data.assignments = {
+        deleteMany: {},
+        create: d.assigneeIds.map((userId) => ({ userId })),
+      };
+    }
 
     const task = await db.task.update({
       where: { id: taskId },
       data,
-      include: { assignedTo: { select: { id: true, name: true, email: true } } },
+      include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     });
     return NextResponse.json(task);
   } catch (e) {

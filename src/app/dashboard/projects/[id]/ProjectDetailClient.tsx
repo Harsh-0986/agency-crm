@@ -33,7 +33,7 @@ type Task = {
   remarks: string | null;
   links: string | null;
   content: string | null;
-  assignedTo: { id: string; name: string; email: string } | null;
+  assignments: { user: { id: string; name: string; email: string } }[];
 };
 
 type Project = {
@@ -84,7 +84,7 @@ const emptyTask = {
   percentComplete: "0",
   remarks: "",
   links: "",
-  assignedToId: "",
+  assigneeIds: [] as string[],
 };
 
 function fmtDate(d: string | null) {
@@ -138,7 +138,7 @@ export default function ProjectDetailClient({
           percentComplete: Number(form.percentComplete || 0),
           startDate: form.startDate || null,
           dueDate: form.dueDate || null,
-          assignedToId: form.assignedToId || null,
+          assigneeIds: form.assigneeIds,
         }),
       });
       const data = await res.json();
@@ -282,7 +282,7 @@ export default function ProjectDetailClient({
                                   </div>
 
                                   <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                                    <span className="truncate">{t.assignedTo?.name?.split(" ")[0] || "Unassigned"}</span>
+                                    <span className="truncate">{t.assignments?.map((a) => a.user.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
                                     {fmtDateShort(t.dueDate) && (
                                       <span className="inline-flex items-center gap-1 shrink-0">
                                         <Calendar className="h-3 w-3" />
@@ -335,7 +335,7 @@ export default function ProjectDetailClient({
                       <TableCell className="text-muted-foreground">{fmtDate(t.startDate)}</TableCell>
                       <TableCell className="text-muted-foreground">{fmtDate(t.dueDate)}</TableCell>
                       <TableCell className="tabular-nums">{t.percentComplete}%</TableCell>
-                      <TableCell className="text-muted-foreground">{t.assignedTo?.name || "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{t.assignments?.map((a) => a.user.name).join(", ") || "—"}</TableCell>
                       {isOwner && (
                         <TableCell className="text-right">
                           <DropdownMenu>
@@ -403,13 +403,21 @@ export default function ProjectDetailClient({
               </div>
               <div className="space-y-2">
                 <Label>Assigned to</Label>
-                <Select value={form.assignedToId || "__none__"} onValueChange={(v) => setForm({ ...form, assignedToId: !v || v === "__none__" ? "" : v })}>
-                  <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">Unassigned</SelectItem>
-                    {project.assignments.map((a) => (<SelectItem key={a.user.id} value={a.user.id}>{a.user.name}</SelectItem>))}
-                  </SelectContent>
-                </Select>
+                <div className="max-h-40 overflow-y-auto rounded-lg border p-3 space-y-2">
+                  {project.assignments.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No project members to assign.</p>
+                  ) : project.assignments.map((a) => (
+                    <label key={a.user.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={form.assigneeIds.includes(a.user.id)}
+                        onChange={() => setForm((f) => ({ ...f, assigneeIds: f.assigneeIds.includes(a.user.id) ? f.assigneeIds.filter((x) => x !== a.user.id) : [...f.assigneeIds, a.user.id] }))}
+                        className="rounded border-input"
+                      />
+                      <span className="truncate">{a.user.name}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
             </div>
             <div className="space-y-2">

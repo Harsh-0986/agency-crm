@@ -26,7 +26,7 @@ async function TasksData({ session }: { session: any }) {
       where: isOwner ? {} : { project: { assignments: { some: { userId: session.user.id } } } },
       orderBy: { createdAt: "desc" },
       include: {
-        assignedTo: { select: { id: true, name: true, email: true } },
+        assignments: { include: { user: { select: { id: true, name: true, email: true } } } },
         project: { select: { id: true, name: true, stage: true } },
       },
     }),

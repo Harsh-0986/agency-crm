@@ -850,9 +850,11 @@ function KanbanItem({
         ref: setNodeRef,
         style,
         ...attributes,
+        ...listeners,
         className: cn(
           isSortableDragging && "opacity-50 z-50",
           disabled && "opacity-50",
+          !disabled && "cursor-grab active:cursor-grabbing touch-none",
           className
         ),
         children: props.children,

@@ -31,7 +31,7 @@ async function TaskData({ projectId, taskId, session }: { projectId: string; tas
 
   const task = await db.task.findFirst({
     where: { id: taskId, projectId },
-    include: { assignedTo: { select: { id: true, name: true, email: true } } },
+    include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
   });
   if (!task) notFound();
 

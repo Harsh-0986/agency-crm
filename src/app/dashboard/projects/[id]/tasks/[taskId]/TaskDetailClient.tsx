@@ -27,7 +27,7 @@ type Task = {
   remarks: string | null;
   links: string | null;
   content: string | null;
-  assignedTo: { id: string; name: string; email: string } | null;
+  assignments: { user: { id: string; name: string; email: string } }[];
 };
 
 const STAGES: { key: Stage; label: string }[] = [
@@ -76,7 +76,7 @@ export default function TaskDetailClient({
   const [percentComplete, setPercentComplete] = useState(String(task.percentComplete ?? 0));
   const [remarks, setRemarks] = useState(task.remarks || "");
   const [links, setLinks] = useState(task.links || "");
-  const [assignedToId, setAssignedToId] = useState(task.assignedTo?.id || "");
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(task.assignments?.map((a) => a.user.id) || []);
   const [content, setContent] = useState(task.content || "");
 
   const save = async () => {
@@ -94,7 +94,7 @@ export default function TaskDetailClient({
           percentComplete: Number(percentComplete || 0),
           remarks,
           links,
-          assignedToId: assignedToId || null,
+          assigneeIds,
           content,
         }),
       });
@@ -176,14 +176,24 @@ export default function TaskDetailClient({
             <div className="p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><User className="h-3.5 w-3.5" />Assigned to</div>
               {isOwner ? (
-                <Select value={assignedToId || "__none__"} onValueChange={(v) => setAssignedToId(!v || v === "__none__" ? "" : v)}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Unassigned" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">Unassigned</SelectItem>
-                    {employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              ) : <p className="text-sm">{task.assignedTo?.name || "Unassigned"}</p>}
+                <div className="max-h-40 overflow-y-auto rounded-lg border p-2 space-y-1.5">
+                  {employees.length === 0 ? (
+                    <p className="text-xs text-muted-foreground px-1">No employees</p>
+                  ) : employees.map((e) => (
+                    <label key={e.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={assigneeIds.includes(e.id)}
+                        onChange={() => setAssigneeIds((prev) => prev.includes(e.id) ? prev.filter((x) => x !== e.id) : [...prev, e.id])}
+                        className="rounded border-input"
+                      />
+                      <span className="truncate">{e.name}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm">{task.assignments?.map((a) => a.user.name).join(", ") || "Unassigned"}</p>
+              )}
             </div>
 
             <div className="p-4 space-y-2">

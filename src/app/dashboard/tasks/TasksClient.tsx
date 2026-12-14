@@ -33,7 +33,7 @@ type Task = {
   percentComplete: number;
   remarks: string | null;
   links: string | null;
-  assignedTo: { id: string; name: string; email: string } | null;
+  assignments: { user: { id: string; name: string; email: string } }[];
   project: { id: string; name: string; stage: Stage };
 };
 
@@ -166,7 +166,7 @@ export default function TasksClient({
         <div className="flex flex-wrap items-center gap-2">
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks..." className="w-full sm:w-52" />
           <Select value={projectFilter} onValueChange={(v) => setProjectFilter(v ?? "all")}>
-            <SelectTrigger className="w-full sm:w-44"><SelectValue placeholder="All projects" /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-44"><SelectValue placeholder="All projects">{projectFilter === "all" ? "All projects" : (projects.find((p) => p.id === projectFilter)?.name ?? "All projects")}</SelectValue></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All projects</SelectItem>
               {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -274,7 +274,7 @@ export default function TasksClient({
                                   </div>
 
                                   <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                                    <span className="truncate">{t.assignedTo?.name?.split(" ")[0] || "Unassigned"}</span>
+                                    <span className="truncate">{t.assignments?.map((a) => a.user.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
                                     {fmtDate(t.dueDate) && (
                                       <span className="inline-flex items-center gap-1 shrink-0">
                                         <Calendar className="h-3 w-3" />
@@ -327,7 +327,7 @@ export default function TasksClient({
                       <TableCell><Badge variant="outline" className={cn(stageBadge[t.status])}>{STAGES.find((s) => s.key === t.status)?.label}</Badge></TableCell>
                       <TableCell className="text-muted-foreground">{fmtDate(t.dueDate) || "—"}</TableCell>
                       <TableCell className="tabular-nums">{t.percentComplete}%</TableCell>
-                      <TableCell className="text-muted-foreground">{t.assignedTo?.name || "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{t.assignments?.map((a) => a.user.name).join(", ") || "—"}</TableCell>
                       {isOwner && (
                         <TableCell className="text-right">
                           <DropdownMenu>
@@ -369,7 +369,7 @@ export default function TasksClient({
             <div className="space-y-2">
               <Label>Project *</Label>
               <Select value={form.projectId || "__none__"} onValueChange={(v) => setForm({ ...form, projectId: !v || v === "__none__" ? "" : v })}>
-                <SelectTrigger><SelectValue placeholder="Select a project" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select a project">{form.projectId ? (projects.find((p) => p.id === form.projectId)?.name ?? "Select a project") : "Select a project"}</SelectValue></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__none__">Select a project</SelectItem>
                   {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -380,14 +380,14 @@ export default function TasksClient({
               <div className="space-y-2">
                 <Label>Status</Label>
                 <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v as Stage })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger><SelectValue>{STAGES.find(s=>s.key===form.status)?.label ?? form.status}</SelectValue></SelectTrigger>
                   <SelectContent>{STAGES.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Priority</Label>
                 <Select value={form.priority} onValueChange={(v) => setForm({ ...form, priority: v as Priority })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger><SelectValue>{{LOW:"Low",MEDIUM:"Medium",HIGH:"High",URGENT:"Urgent"}[form.priority]}</SelectValue></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="LOW">Low</SelectItem>
                     <SelectItem value="MEDIUM">Medium</SelectItem>

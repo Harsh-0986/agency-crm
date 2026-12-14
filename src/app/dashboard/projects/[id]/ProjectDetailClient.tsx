@@ -216,11 +216,13 @@ export default function ProjectDetailClient({
           <Kanban<Task>
             value={columns}
             onValueChange={(next) => {
+              console.log("[kanban-ui] onValueChange", Object.keys(next).map(k=>k+":"+((next as any)[k]?.length??0)));
               const flat = STAGES.flatMap((s) => next[s.key] || []);
               setTasks(flat);
             }}
             getItemValue={(item) => item.id}
             onValueCommit={(_value, meta) => {
+              console.log("[kanban-ui] onValueCommit", meta.kind, meta.activeContainer, "->", meta.overContainer);
               if (meta.kind === "item" && meta.activeContainer !== meta.overContainer) {
                 void moveTask(meta.event.active.id as string, meta.overContainer as Stage);
               }
@@ -302,7 +304,17 @@ export default function ProjectDetailClient({
                 );
               })}
             </KanbanBoard>
-            <KanbanOverlay className="rounded-md" />
+            <KanbanOverlay>
+              {({ value }) => {
+                const tItem = tasks.find((x) => x.id === value);
+                if (!tItem) return null;
+                return (
+                  <div className="w-[260px] rounded-lg border bg-card p-3 shadow-xl ring-2 ring-primary/20">
+                    <p className="text-sm font-medium">{tItem.name}</p>
+                  </div>
+                );
+              }}
+            </KanbanOverlay>
           </Kanban>
         </div>
       ) : (

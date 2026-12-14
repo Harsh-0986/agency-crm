@@ -201,11 +201,13 @@ export default function ProjectsClient({
           <Kanban<Project>
             value={columns}
             onValueChange={(next) => {
+              console.log("[kanban-ui] onValueChange", Object.keys(next).map(k=>k+":"+((next as any)[k]?.length??0)));
               const flat = STAGES.flatMap((s) => next[s.key] || []);
               setProjects(flat);
             }}
             getItemValue={(item) => item.id}
             onValueCommit={(_value, meta) => {
+              console.log("[kanban-ui] onValueCommit", meta.kind, meta.activeContainer, "->", meta.overContainer);
               if (meta.kind === "item" && meta.activeContainer !== meta.overContainer) {
                 void moveStage(meta.event.active.id as string, meta.overContainer as Stage);
               }
@@ -291,7 +293,18 @@ export default function ProjectsClient({
                 );
               })}
             </KanbanBoard>
-            <KanbanOverlay className="rounded-md" />
+            <KanbanOverlay>
+              {({ value }) => {
+                const p = projects.find((x) => x.id === value);
+                if (!p) return null;
+                return (
+                  <div className="w-[260px] rounded-lg border bg-card p-3 shadow-xl ring-2 ring-primary/20">
+                    <p className="text-sm font-medium">{p.name}</p>
+                    {p.clientName && <p className="mt-1 text-xs text-muted-foreground">{p.clientName}</p>}
+                  </div>
+                );
+              }}
+            </KanbanOverlay>
           </Kanban>
         </div>
       ) : (

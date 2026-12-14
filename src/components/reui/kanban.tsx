@@ -33,6 +33,7 @@ import {
   KeyboardSensor,
   MeasuringStrategy,
   MouseSensor,
+  PointerSensor,
   pointerWithin,
   rectIntersection,
   TouchSensor,
@@ -221,8 +222,7 @@ function Kanban<T>({
   } | null>(null)
 
   const sensors = useSensors(
-    useSensor(MouseSensor, MOUSE_SENSOR_OPTIONS),
-    useSensor(TouchSensor, TOUCH_SENSOR_OPTIONS),
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, KEYBOARD_SENSOR_OPTIONS)
   )
 
@@ -362,6 +362,7 @@ function Kanban<T>({
 
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
+      console.log("[kanban] dragStart", { id: event.active.id })
       lastOverIdRef.current = null
       setActiveId(event.active.id)
       onDragStart?.(event)
@@ -402,6 +403,7 @@ function Kanban<T>({
       }
 
       const { active, over } = event
+      console.log("[kanban] dragOver", { active: active.id, over: over?.id })
       if (!over) return
 
       if (isColumn(active.id)) return
@@ -461,6 +463,7 @@ function Kanban<T>({
 
   const handleDragCancel = useCallback(
     (event: DragCancelEvent) => {
+      console.log("[kanban] dragCancel")
       const origin = dragOriginRef.current
 
       if (restoreOnCancel && origin && !onMove) {
@@ -489,6 +492,7 @@ function Kanban<T>({
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event
+      console.log("[kanban] dragEnd", { active: active.id, over: over?.id })
       lastOverIdRef.current = null
       setActiveId(null)
       onDragEnd?.(event)
@@ -850,6 +854,7 @@ function KanbanItem({
         style,
         ...attributes,
         ...listeners,
+        onPointerDownCapture: (e: React.PointerEvent) => console.log("[kanban] item pointerDown", { value, disabled, hasListeners: !!listeners, type: e.type }),
         className: cn(
           isSortableDragging && "opacity-50 z-50",
           !disabled && "cursor-grab active:cursor-grabbing touch-none",
@@ -885,17 +890,13 @@ function KanbanItemHandle({
   cursor = true,
   ...props
 }: KanbanItemHandleProps) {
-  const { listeners, isDragging, disabled } = useContext(ItemContext)
+  const { isDragging, disabled } = useContext(ItemContext)
 
   const defaultProps = {
     "data-slot": "kanban-item-handle",
     "data-dragging": isDragging,
     "data-disabled": disabled,
-    ...listeners,
-    className: cn(
-      cursor && (isDragging ? "cursor-grabbing!" : "cursor-grab!"),
-      className
-    ),
+    className: cn(className),
     children: props.children,
   }
 

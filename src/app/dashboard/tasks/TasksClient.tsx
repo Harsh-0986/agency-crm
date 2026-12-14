@@ -198,7 +198,7 @@ export default function TasksClient({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All users</SelectItem>
-                {assignees.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}{(u as any).role === "CLIENT" ? " (Client)" : ""}</SelectItem>)}
+                {assignees.filter((u: any) => u.role !== "CLIENT").map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
               </SelectContent>
             </Select>
           )}

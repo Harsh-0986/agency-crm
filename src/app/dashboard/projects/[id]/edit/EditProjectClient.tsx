@@ -162,24 +162,34 @@ export default function EditProjectClient({
               <Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Any notes..." />
             </div>
 
-            <div className="space-y-2">
-              <Label>Assign users (employees/clients)</Label>
-              <div className="grid gap-2 sm:grid-cols-2 max-h-48 overflow-y-auto rounded-lg border p-3">
-                {employees.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No employees available.</p>
-                ) : employees.map((emp) => (
-                  <label key={emp.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={form.assigneeIds.includes(emp.id)}
-                      onChange={() => toggleAssignee(emp.id)}
-                      className="rounded border-input"
-                    />
-                    <span className="truncate">{emp.name}{(emp as any).role === "CLIENT" ? " (Client)" : ""}</span>
-                  </label>
-                ))}
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Assign employees</Label>
+                <div className="grid gap-2 max-h-48 overflow-y-auto rounded-lg border p-3">
+                  {employees.filter((u: any) => u.role !== "CLIENT").length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No employees available.</p>
+                  ) : employees.filter((u: any) => u.role !== "CLIENT").map((emp) => (
+                    <label key={emp.id} className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={form.assigneeIds.includes(emp.id)} onChange={() => toggleAssignee(emp.id)} className="rounded border-input" />
+                      <span className="truncate">{emp.name}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">Assigned users can view this project. Assign a client here so they can see it in their dashboard.</p>
+              <div className="space-y-2">
+                <Label>Assign client</Label>
+                <div className="grid gap-2 max-h-48 overflow-y-auto rounded-lg border p-3">
+                  {employees.filter((u: any) => u.role === "CLIENT").length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No clients available.</p>
+                  ) : employees.filter((u: any) => u.role === "CLIENT").map((emp) => (
+                    <label key={emp.id} className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={form.assigneeIds.includes(emp.id)} onChange={() => toggleAssignee(emp.id)} className="rounded border-input" />
+                      <span className="truncate">{emp.name}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">Assigned client can see this project in their dashboard.</p>
+              </div>
             </div>
 
             <div className="flex items-center gap-3 pt-2">

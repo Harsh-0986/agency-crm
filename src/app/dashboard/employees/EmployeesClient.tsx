@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Dialog,
   DialogContent,
@@ -51,6 +52,7 @@ import {
   Loader2,
   Copy,
   RefreshCw,
+  Eye,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -104,6 +106,7 @@ const defaultValues: EmployeeFormData = {
 };
 
 export default function EmployeesClient({ session, employees: initialEmployees }: EmployeesClientProps) {
+  const router = useRouter();
   const [employees, setEmployees] = useState(initialEmployees);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<typeof employees[0] | null>(null);
@@ -346,6 +349,10 @@ export default function EmployeesClient({ session, employees: initialEmployees }
                                 <MoreHorizontal className="h-4 w-4" />
                               </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => router.push(`/dashboard/employees/${employee.id}`)}>
+                              <Eye className="h-4 w-4 mr-2" />
+                              View details
+                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => openEditDialog(employee)}>
                               <Edit className="h-4 w-4 mr-2" />
                               Edit

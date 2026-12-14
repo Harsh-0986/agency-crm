@@ -42,6 +42,8 @@ model User {
   createdEmployees User[]  @relation("CreatedEmployees")
   createdBy     User?     @relation("CreatedEmployees", fields: [createdById], references: [id])
   createdById   String?
+  projectAssignments ProjectAssignment[]
+  assignedTasks Task[] @relation("TaskAssignee")
 }
 
 model Attendance {
@@ -76,4 +78,89 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+enum ProjectStage {
+  TODO
+  IN_PROGRESS
+  IN_MEETING
+  IN_REVIEW
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_MEETING
+  IN_REVIEW
+  COMPLETED
+}
+
+model Project {
+  id            String        @id @default(cuid())
+  name          String
+  clientName    String?
+  phone         String?
+  ownerName     String?
+  reference     String?
+  stage         ProjectStage  @default(TODO)
+  amountRs      Float?
+  completed     Boolean       @default(false)
+  paymentStatus PaymentStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  assignments   ProjectAssignment[]
+  tasks         Task[]
+}
+
+model ProjectAssignment {
+  id        String   @id @default(cuid())
+  projectId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@index([projectId])
+}
+
+model Task {
+  id              String       @id @default(cuid())
+  projectId       String
+  name            String
+  priority        TaskPriority @default(MEDIUM)
+  status          TaskStatus   @default(TODO)
+  startDate       DateTime?
+  dueDate         DateTime?
+  percentComplete Int          @default(0)
+  remarks         String?
+  links           String?
+  content         String?
+  assignedToId    String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo  User?   @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([assignedToId])
 }

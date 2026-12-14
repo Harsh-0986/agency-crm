@@ -1,0 +1,71 @@
+import { db } from "@/lib/db";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getProjectAccess } from "@/lib/project-access";
+
+const schema = z.object({
+  name: z.string().min(1),
+  priority: z.enum(["LOW","MEDIUM","HIGH","URGENT"]).optional(),
+  status: z.enum(["TODO","IN_PROGRESS","IN_MEETING","IN_REVIEW","COMPLETED"]).optional(),
+  startDate: z.string().nullable().optional(),
+  dueDate: z.string().nullable().optional(),
+  percentComplete: z.coerce.number().min(0).max(100).optional(),
+  remarks: z.string().optional(),
+  links: z.string().optional(),
+  content: z.string().optional(),
+  assignedToId: z.string().nullable().optional(),
+});
+
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const access = await getProjectAccess(req, id);
+    if (!access.ok) return access.response;
+
+    const tasks = await db.task.findMany({
+      where: { projectId: id },
+      orderBy: { createdAt: "desc" },
+      include: { assignedTo: { select: { id: true, name: true, email: true } } },
+    });
+    return NextResponse.json(tasks);
+  } catch (e) {
+    console.error("Tasks GET error:", e);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const access = await getProjectAccess(req, id);
+    if (!access.ok) return access.response;
+    if (access.role !== "OWNER") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const body = await req.json();
+    const v = schema.safeParse(body);
+    if (!v.success) return NextResponse.json({ error: "Invalid data", details: v.error.flatten() }, { status: 400 });
+    const d = v.data;
+
+    const task = await db.task.create({
+      data: {
+        projectId: id,
+        name: d.name,
+        priority: d.priority || "MEDIUM",
+        status: d.status || "TODO",
+        startDate: d.startDate ? new Date(d.startDate) : null,
+        dueDate: d.dueDate ? new Date(d.dueDate) : null,
+        percentComplete: d.percentComplete ?? 0,
+        remarks: d.remarks || null,
+        links: d.links || null,
+        content: d.content || null,
+        assignedToId: d.assignedToId || null,
+      },
+      include: { assignedTo: { select: { id: true, name: true, email: true } } },
+    });
+
+    return NextResponse.json(task, { status: 201 });
+  } catch (e) {
+    console.error("Tasks POST error:", e);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}

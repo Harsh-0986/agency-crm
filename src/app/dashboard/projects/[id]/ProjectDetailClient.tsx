@@ -1,0 +1,372 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
+import { ArrowLeft, Plus, MoreHorizontal, LayoutGrid, List, Pencil, Trash2, Calendar, User } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { Session } from "next-auth";
+
+type Stage = "TODO" | "IN_PROGRESS" | "IN_MEETING" | "IN_REVIEW" | "COMPLETED";
+type Priority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+
+type Task = {
+  id: string;
+  name: string;
+  priority: Priority;
+  status: Stage;
+  startDate: string | null;
+  dueDate: string | null;
+  percentComplete: number;
+  remarks: string | null;
+  links: string | null;
+  content: string | null;
+  assignedTo: { id: string; name: string; email: string } | null;
+};
+
+type Project = {
+  id: string;
+  name: string;
+  clientName: string | null;
+  phone: string | null;
+  ownerName: string | null;
+  reference: string | null;
+  stage: Stage;
+  amountRs: number | null;
+  completed: boolean;
+  paymentStatus: "PENDING" | "PARTIAL" | "PAID";
+  notes: string | null;
+  assignments: { user: { id: string; name: string; email: string } }[];
+  tasks: Task[];
+};
+
+const STAGES: { key: Stage; label: string }[] = [
+  { key: "TODO", label: "Todo" },
+  { key: "IN_PROGRESS", label: "In Progress" },
+  { key: "IN_MEETING", label: "In Meeting" },
+  { key: "IN_REVIEW", label: "In Review" },
+  { key: "COMPLETED", label: "Completed" },
+];
+
+const stageBadge: Record<Stage, string> = {
+  TODO: "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-700",
+  IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-900",
+  IN_MEETING: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900",
+  IN_REVIEW: "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-400 dark:border-violet-900",
+  COMPLETED: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900",
+};
+
+const priorityBadge: Record<Priority, string> = {
+  LOW: "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-700",
+  MEDIUM: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-400 dark:border-sky-900",
+  HIGH: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900",
+  URGENT: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-900",
+};
+
+const emptyTask = {
+  name: "",
+  priority: "MEDIUM" as Priority,
+  status: "TODO" as Stage,
+  startDate: "",
+  dueDate: "",
+  percentComplete: "0",
+  remarks: "",
+  links: "",
+  assignedToId: "",
+};
+
+export default function ProjectDetailClient({
+  session,
+  project,
+  employees,
+}: {
+  session: Session;
+  project: Project;
+  employees: { id: string; name: string; email: string }[];
+}) {
+  const router = useRouter();
+  const isOwner = session.user.role === "OWNER";
+  const [tasks, setTasks] = useState<Task[]>(project.tasks || []);
+  const [view, setView] = useState<"kanban" | "list">("kanban");
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(emptyTask);
+  const [saving, setSaving] = useState(false);
+
+  const refresh = async () => {
+    const res = await fetch(`/api/projects/${project.id}/tasks`, { cache: "no-store" });
+    if (res.ok) setTasks(await res.json());
+    router.refresh();
+  };
+
+  const createTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/tasks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          percentComplete: Number(form.percentComplete || 0),
+          startDate: form.startDate || null,
+          dueDate: form.dueDate || null,
+          assignedToId: form.assignedToId || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error || "Failed to create task"); return; }
+      toast.success("Task created");
+      setOpen(false);
+      setForm(emptyTask);
+      await refresh();
+    } catch { toast.error("Something went wrong"); }
+    finally { setSaving(false); }
+  };
+
+  const moveTask = async (taskId: string, status: Stage) => {
+    const res = await fetch(`/api/projects/${project.id}/tasks/${taskId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (!res.ok) { toast.error("Failed to move task"); return; }
+    await refresh();
+  };
+
+  const deleteTask = async (taskId: string) => {
+    if (!window.confirm("Delete this task?")) return;
+    const res = await fetch(`/api/projects/${project.id}/tasks/${taskId}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Failed to delete task"); return; }
+    toast.success("Task deleted");
+    await refresh();
+  };
+
+  const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start gap-3">
+        <Button variant="ghost" size="icon" onClick={() => router.push("/dashboard/projects")} className="mt-0.5 shrink-0">
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+            <Badge variant="outline" className={cn(stageBadge[project.stage])}>{STAGES.find(s=>s.key===project.stage)?.label}</Badge>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[project.clientName, project.ownerName].filter(Boolean).join(" · ") || "No client/owner info"}
+          </p>
+        </div>
+        {isOwner && (
+          <Button onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" />Add task</Button>
+        )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Payment</p><p className="mt-1 text-sm font-medium">{project.paymentStatus}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Amount</p><p className="mt-1 text-sm font-medium tabular-nums">{project.amountRs != null ? `₹${project.amountRs.toLocaleString()}` : "—"}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Reference</p><p className="mt-1 text-sm font-medium">{project.reference || "—"}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Assigned to</p><p className="mt-1 text-sm font-medium">{project.assignments.map(a=>a.user.name).join(", ") || "Unassigned"}</p></CardContent></Card>
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Tasks</h2>
+          <p className="text-sm text-muted-foreground">{tasks.length} tasks in this project.</p>
+        </div>
+        <div className="flex rounded-lg border p-1">
+          <Button variant={view === "kanban" ? "secondary" : "ghost"} size="sm" onClick={() => setView("kanban")}><LayoutGrid className="mr-1.5 h-4 w-4" />Kanban</Button>
+          <Button variant={view === "list" ? "secondary" : "ghost"} size="sm" onClick={() => setView("list")}><List className="mr-1.5 h-4 w-4" />List</Button>
+        </div>
+      </div>
+
+      {view === "kanban" ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+          {STAGES.map((col) => {
+            const items = tasks.filter((t) => t.status === col.key);
+            return (
+              <Card key={col.key} className="min-w-0">
+                <CardHeader className="border-b pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-sm font-medium">{col.label}</CardTitle>
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums">{items.length}</span>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-3 space-y-3 min-h-[120px]">
+                  {items.length === 0 ? <p className="px-1 py-6 text-center text-xs text-muted-foreground">No tasks</p> : items.map((t) => (
+                    <div key={t.id} className="rounded-xl border bg-card p-3 shadow-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <Link href={`/dashboard/projects/${project.id}/tasks/${t.id}`} className="min-w-0 flex-1">
+                          <p className="text-sm font-medium leading-5 hover:underline">{t.name}</p>
+                        </Link>
+                        {isOwner && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0"><MoreHorizontal className="h-4 w-4" /></Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {STAGES.filter(s => s.key !== t.status).map(s => (
+                                <DropdownMenuItem key={s.key} onClick={() => moveTask(t.id, s.key)}>Move to {s.label}</DropdownMenuItem>
+                              ))}
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onClick={() => deleteTask(t.id)} className="text-red-600 focus:text-red-600"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <Badge variant="outline" className={cn("text-[10px]", priorityBadge[t.priority])}>{t.priority}</Badge>
+                        <span className="text-[11px] text-muted-foreground">{t.percentComplete}%</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                        <span className="truncate">{t.assignedTo?.name?.split(" ")[0] || "Unassigned"}</span>
+                        <span>{t.dueDate ? fmtDate(t.dueDate) : ""}</span>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Task</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Start</TableHead>
+                    <TableHead>Due</TableHead>
+                    <TableHead>%</TableHead>
+                    <TableHead>Assigned to</TableHead>
+                    {isOwner && <TableHead className="text-right">Actions</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tasks.length === 0 ? (
+                    <TableRow><TableCell colSpan={isOwner ? 8 : 7} className="py-10 text-center text-muted-foreground">No tasks yet.</TableCell></TableRow>
+                  ) : tasks.map((t) => (
+                    <TableRow key={t.id}>
+                      <TableCell className="font-medium">
+                        <Link href={`/dashboard/projects/${project.id}/tasks/${t.id}`} className="hover:underline">{t.name}</Link>
+                        {t.remarks && <div className="text-xs text-muted-foreground truncate max-w-[260px]">{t.remarks}</div>}
+                      </TableCell>
+                      <TableCell><Badge variant="outline" className={cn(priorityBadge[t.priority])}>{t.priority}</Badge></TableCell>
+                      <TableCell><Badge variant="outline" className={cn(stageBadge[t.status])}>{STAGES.find(s=>s.key===t.status)?.label}</Badge></TableCell>
+                      <TableCell className="text-muted-foreground">{fmtDate(t.startDate)}</TableCell>
+                      <TableCell className="text-muted-foreground">{fmtDate(t.dueDate)}</TableCell>
+                      <TableCell className="tabular-nums">{t.percentComplete}%</TableCell>
+                      <TableCell className="text-muted-foreground">{t.assignedTo?.name || "—"}</TableCell>
+                      {isOwner && (
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger>
+                              <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => router.push(`/dashboard/projects/${project.id}/tasks/${t.id}`)}><Pencil className="mr-2 h-4 w-4" />Open</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => deleteTask(t.id)} className="text-red-600 focus:text-red-600"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>New task</DialogTitle>
+            <DialogDescription>Add a task to {project.name}.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={createTask} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Task name *</Label>
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="Design homepage" />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Priority</Label>
+                <Select value={form.priority} onValueChange={(v) => setForm({ ...form, priority: v as Priority })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="LOW">Low</SelectItem>
+                    <SelectItem value="MEDIUM">Medium</SelectItem>
+                    <SelectItem value="HIGH">High</SelectItem>
+                    <SelectItem value="URGENT">Urgent</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Status</Label>
+                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v as Stage })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {STAGES.map(s => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Start date</Label>
+                <Input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Due date</Label>
+                <Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>% Complete</Label>
+                <Input type="number" min={0} max={100} value={form.percentComplete} onChange={(e) => setForm({ ...form, percentComplete: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Assigned to</Label>
+                <Select value={form.assignedToId || "__none__"} onValueChange={(v) => setForm({ ...form, assignedToId: !v || v === "__none__" ? "" : v })}>
+                  <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Unassigned</SelectItem>
+                    {project.assignments.map((a) => (
+                      <SelectItem key={a.user.id} value={a.user.id}>{a.user.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Remarks</Label>
+              <Input value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} placeholder="Notes / remarks" />
+            </div>
+            <div className="space-y-2">
+              <Label>Links</Label>
+              <Input value={form.links} onChange={(e) => setForm({ ...form, links: e.target.value })} placeholder="https://..." />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={saving}>{saving ? "Creating..." : "Create task"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

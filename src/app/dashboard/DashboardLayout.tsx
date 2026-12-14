@@ -39,12 +39,14 @@ import {
   Moon,
   Sun,
   Users,
+  FolderKanban,
 } from "lucide-react";
 import type { Session } from "next-auth";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "My Attendance", href: "/dashboard/attendance", icon: CalendarDays },
+  { name: "Projects", href: "/dashboard/projects", icon: FolderKanban },
 ];
 
 const adminNavigation = [

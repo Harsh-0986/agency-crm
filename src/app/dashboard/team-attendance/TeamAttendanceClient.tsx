@@ -49,7 +49,7 @@ interface TeamAttendanceClientProps {
       notes: string | null;
     }>;
   }>;
-  currentMonth: Date;
+  currentMonth: Date | string;
   prevMonth: string;
   nextMonth: string;
 }
@@ -81,10 +81,11 @@ const COLORS = {
 export default function TeamAttendanceClient({
   session,
   employees,
-  currentMonth,
+  currentMonth: currentMonthRaw,
   prevMonth,
   nextMonth,
 }: TeamAttendanceClientProps) {
+  const currentMonth = useMemo(() => new Date(currentMonthRaw as any), [currentMonthRaw]);
   const [viewMode, setViewMode] = useState<"table" | "charts" | "calendar">("table");
 
   // Aggregated stats
@@ -116,6 +117,11 @@ export default function TeamAttendanceClient({
     return stats;
   }, [employees]);
 
+  const toDateKey = (d: Date | string) => {
+    const dt = new Date(d);
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+  };
+
   // Chart data - daily attendance counts
   const chartData = useMemo(() => {
     const days = eachDayOfInterval({
@@ -124,8 +130,9 @@ export default function TeamAttendanceClient({
     });
 
     return days.map((day) => {
+      const key = format(day, "yyyy-MM-dd");
       const dayAttendances = employees.flatMap((e) =>
-        e.attendances.filter((a) => format(new Date(a.date), "yyyy-MM-dd") === format(day, "yyyy-MM-dd"))
+        e.attendances.filter((a) => toDateKey(a.date) === key)
       );
 
       const counts = {
@@ -180,10 +187,12 @@ export default function TeamAttendanceClient({
 
   const StatusDot = ({ status }: { status: string }) => (
     <span
+      title={statusLabels[status] || status}
       className={cn(
-        "w-2 h-2 rounded-full",
-        statusStyles[status] || "bg-gray-300"
+        "mx-auto block h-2.5 w-2.5 rounded-full",
+        (COLORS as any)[status] ? "" : "bg-gray-300"
       )}
+      style={(COLORS as any)[status] ? { backgroundColor: (COLORS as any)[status] } : undefined}
     />
   );
 
@@ -451,7 +460,7 @@ export default function TeamAttendanceClient({
                         .map((day) => {
                           const key = format(day, "yyyy-MM-dd");
                           const record = emp.attendances.find(
-                            (a) => format(new Date(a.date), "yyyy-MM-dd") === key
+                            (a) => toDateKey(a.date) === key
                           );
                           return (
                             <td key={day.toISOString()} className="py-2 px-1">

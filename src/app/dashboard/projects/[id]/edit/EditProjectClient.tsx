@@ -163,7 +163,7 @@ export default function EditProjectClient({
             </div>
 
             <div className="space-y-2">
-              <Label>Assign employees</Label>
+              <Label>Assign users (employees/clients)</Label>
               <div className="grid gap-2 sm:grid-cols-2 max-h-48 overflow-y-auto rounded-lg border p-3">
                 {employees.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No employees available.</p>
@@ -175,11 +175,11 @@ export default function EditProjectClient({
                       onChange={() => toggleAssignee(emp.id)}
                       className="rounded border-input"
                     />
-                    <span className="truncate">{emp.name}</span>
+                    <span className="truncate">{emp.name}{(emp as any).role === "CLIENT" ? " (Client)" : ""}</span>
                   </label>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">Assigned employees can view this project and its tasks.</p>
+              <p className="text-xs text-muted-foreground">Assigned users can view this project. Assign a client here so they can see it in their dashboard.</p>
             </div>
 
             <div className="flex items-center gap-3 pt-2">

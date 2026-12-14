@@ -734,7 +734,6 @@ function KanbanColumn({
         className: cn(
           "group/kanban-column flex flex-col",
           isSortableDragging && "opacity-50 z-50",
-          disabled && "opacity-50",
           className
         ),
         children: props.children,
@@ -853,7 +852,6 @@ function KanbanItem({
         ...listeners,
         className: cn(
           isSortableDragging && "opacity-50 z-50",
-          disabled && "opacity-50",
           !disabled && "cursor-grab active:cursor-grabbing touch-none",
           className
         ),

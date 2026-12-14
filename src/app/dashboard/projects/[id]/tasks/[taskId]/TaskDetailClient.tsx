@@ -183,7 +183,7 @@ export default function TaskDetailClient({
                 <div className="max-h-40 overflow-y-auto rounded-lg border p-2 space-y-1.5">
                   {employees.length === 0 ? (
                     <p className="text-xs text-muted-foreground px-1">No employees</p>
-                  ) : employees.map((e) => (
+                  ) : employees.filter((e: any) => e.role !== "CLIENT").map((e) => (
                     <label key={e.id} className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"

@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { Clock, CheckCircle, AlertCircle, MinusCircle, Calendar, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate, formatTime, calculateWorkHours } from "@/lib/utils";
+import { toast } from "sonner";
 import type { Session } from "next-auth";
 
 interface DashboardClientProps {
@@ -38,15 +39,23 @@ interface DashboardClientProps {
   };
 }
 
-const statusStyles = {
-  PRESENT: "bg-green-100 text-green-800",
-  LATE: "bg-yellow-100 text-yellow-800",
-  ABSENT: "bg-red-100 text-red-800",
-  HALF_DAY: "bg-blue-100 text-blue-800",
-  ON_LEAVE: "bg-purple-100 text-purple-800",
+const statusStyles: Record<string, string> = {
+  PRESENT: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+  LATE: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
+  ABSENT: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
+  HALF_DAY: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
+  ON_LEAVE: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400",
 };
 
-const statusIcons = {
+const statusLabels: Record<string, string> = {
+  PRESENT: "Present",
+  LATE: "Late",
+  ABSENT: "Absent",
+  HALF_DAY: "Half Day",
+  ON_LEAVE: "On Leave",
+};
+
+const statusIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   PRESENT: CheckCircle,
   LATE: AlertCircle,
   ABSENT: MinusCircle,
@@ -60,34 +69,22 @@ export default function DashboardClient({
   todayAttendance,
   stats,
 }: DashboardClientProps) {
-  const [isPunchingIn, setIsPunchingIn] = useState(false);
-  const [isPunchingOut, setIsPunchingOut] = useState(false);
+  const [isPunching, setIsPunching] = useState(false);
 
-  const handlePunchIn = async () => {
-    setIsPunchingIn(true);
+  const handlePunch = async (endpoint: "punch-in" | "punch-out", label: string) => {
+    setIsPunching(true);
     try {
-      const res = await fetch("/api/attendance/punch-in", { method: "POST" });
+      const res = await fetch(`/api/attendance/${endpoint}`, { method: "POST" });
       if (res.ok) {
-        window.location.reload();
+        toast.success(`${label} recorded`);
+        setTimeout(() => window.location.reload(), 800);
+      } else {
+        toast.error(`Failed to ${label.toLowerCase()}`);
       }
     } catch {
-      alert("Failed to punch in");
+      toast.error(`Something went wrong. Please try again.`);
     } finally {
-      setIsPunchingIn(false);
-    }
-  };
-
-  const handlePunchOut = async () => {
-    setIsPunchingOut(true);
-    try {
-      const res = await fetch("/api/attendance/punch-out", { method: "POST" });
-      if (res.ok) {
-        window.location.reload();
-      }
-    } catch {
-      alert("Failed to punch out");
-    } finally {
-      setIsPunchingOut(false);
+      setIsPunching(false);
     }
   };
 
@@ -97,189 +94,242 @@ export default function DashboardClient({
     return format(date, "EEEE, MMM d");
   };
 
+  const StatusIcon = statusIcons[todayAttendance?.status ?? "PRESENT"] ?? CheckCircle;
+
+  const hasPunchedIn = !!todayAttendance?.punchIn;
+  const hasPunchedOut = !!todayAttendance?.punchOut;
+
   return (
-    <div className="flex-1 p-6 lg:p-8">
-      <div className="mb-8">
+    <div className="flex-1 p-6 lg:p-8 space-y-8">
+      {/* Header */}
+      <div>
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground mt-1">
-          Welcome back, {session.user.name ?? "User"}. Here's your attendance overview.
+          Welcome back, {session.user.name ?? "Team"}. Here's your attendance overview.
         </p>
       </div>
 
-      {/* Today's Attendance Card */}
-      <Card className="mb-6">
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-xl">Today's Attendance</CardTitle>
-          <Badge variant="outline" className="text-xs">
+      {/* Today&rsquo;s attendance — the primary action on this page */}
+      <Card className="overflow-hidden">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-lg">Today's Attendance</CardTitle>
+            </div>
+            <Badge className={cn(statusStyles[todayAttendance?.status ?? "PRESENT"])}>
+              {statusLabels[todayAttendance?.status ?? "PRESENT"]}
+            </Badge>
+          </div>
+          <p className="text-muted-foreground text-sm mt-1">
             {format(new Date(), "EEEE, MMMM d, yyyy")}
-          </Badge>
+          </p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-0">
           {todayAttendance ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4" />
-                  <span>Punch In</span>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+              {/* Punch times */}
+              <div className="md:col-span-6 space-y-4">
+                <div className="flex items-center gap-3 p-3 rounded-lg border border-background">
+                  <Clock className="h-5 w-5 text-muted-foreground shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Punch In</p>
+                    <p className="font-medium">
+                      {todayAttendance.punchIn
+                        ? formatTime(todayAttendance.punchIn)
+                        : "Not punched in"}
+                    </p>
+                  </div>
                 </div>
-                <div className="text-2xl font-semibold">
-                  {todayAttendance.punchIn
-                    ? formatTime(todayAttendance.punchIn)
-                    : <span className="text-muted-foreground">Not punched in</span>}
+                <div className="flex items-center gap-3 p-3 rounded-lg border border-background">
+                  <Clock className="h-5 w-5 text-muted-foreground shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Punch Out</p>
+                    <p className="font-medium">
+                      {todayAttendance.punchOut
+                        ? formatTime(todayAttendance.punchOut)
+                        : "Not punched out"}
+                    </p>
+                  </div>
                 </div>
               </div>
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4" />
-                  <span>Punch Out</span>
+
+              {/* Primary action + status */}
+              <div className="md:col-span-6 flex flex-col justify-center">
+                <div className="flex items-center justify-center gap-4 mb-6">
+                  <StatusIcon className="h-10 w-10" />
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Status</p>
+                    <p className="text-2xl font-semibold">
+                      {statusLabels[todayAttendance.status ?? "PRESENT"]}
+                    </p>
+                  </div>
                 </div>
-                <div className="text-2xl font-semibold">
-                  {todayAttendance.punchOut
-                    ? formatTime(todayAttendance.punchOut)
-                    : <span className="text-muted-foreground">Not punched out</span>}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4" />
-                  <span>Status</span>
-                </div>
-                <Badge className={cn("text-lg px-3 py-1.5", statusStyles[todayAttendance.status as keyof typeof statusStyles] || "bg-gray-100 text-gray-800")}>
-                  {todayAttendance.status}
-                </Badge>
+
+                {!hasPunchedIn ? (
+                  <Button
+                    onClick={() => handlePunch("punch-in", "Punch In")}
+                    disabled={isPunching}
+                    className="w-full py-3"
+                    size="lg"
+                  >
+                    {isPunching ? (
+                      <>
+                        <Clock className="mr-2 h-4 w-4 animate-spin" />
+                        Punching In...
+                      </>
+                    ) : (
+                      "Punch In"
+                    )}
+                  </Button>
+                ) : !hasPunchedOut ? (
+                  <Button
+                    onClick={() => handlePunch("punch-out", "Punch Out")}
+                    disabled={isPunching}
+                    variant="destructive"
+                    className="w-full py-3"
+                    size="lg"
+                  >
+                    {isPunching ? (
+                      <>
+                        <Clock className="mr-2 h-4 w-4 animate-spin" />
+                        Punching Out...
+                      </>
+                    ) : (
+                      "Punch Out"
+                    )}
+                  </Button>
+                ) : (
+                  <div className="w-full py-3 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                    <CheckCircle className="h-4 w-4 text-green-600 shrink-0" />
+                    Complete for today
+                  </div>
+                )}
+
+                {hasPunchedIn && hasPunchedOut && (
+                  <div className="mt-4 p-3 rounded-lg border border-background text-center">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Work hours</p>
+                    <p className="text-xl font-mono font-medium">
+                      {calculateWorkHours(todayAttendance.punchIn, todayAttendance.punchOut)} hrs
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
-            <div className="text-center py-8">
-              <Clock className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
+            <div className="text-center py-10">
+              <Clock className="h-10 w-10 mx-auto text-muted-foreground/40 mb-4" />
               <h3 className="text-lg font-medium mb-2">No attendance recorded today</h3>
-              <p className="text-muted-foreground mb-4">Start your day by punching in</p>
-              <Button onClick={handlePunchIn} disabled={isPunchingIn} size="lg" className="w-full sm:w-auto">
-                {isPunchingIn ? "Punching In..." : "Punch In"}
+              <p className="text-muted-foreground mb-6">Start your day by punching in</p>
+              <Button
+                onClick={() => handlePunch("punch-in", "Punch In")}
+                disabled={isPunching}
+                className="w-full sm:w-auto py-3"
+                size="lg"
+              >
+                {isPunching ? (
+                  <>
+                    <Clock className="mr-2 h-4 w-4 animate-spin" />
+                    Punching In...
+                  </>
+                ) : (
+                  "Punch In"
+                )}
               </Button>
-            </div>
-          )}
-
-          {todayAttendance?.punchIn && !todayAttendance?.punchOut && (
-            <div className="mt-4 pt-4 border-t">
-              <Button onClick={handlePunchOut} disabled={isPunchingOut} size="lg" variant="destructive" className="w-full sm:w-auto">
-                {isPunchingOut ? "Punching Out..." : "Punch Out"}
-              </Button>
-            </div>
-          )}
-
-          {todayAttendance?.punchIn && todayAttendance?.punchOut && (
-            <div className="mt-4 pt-4 border-t">
-              <p className="text-sm text-muted-foreground">
-                Work hours: <span className="font-medium text-foreground">
-                  {calculateWorkHours(todayAttendance.punchIn, todayAttendance.punchOut)} hrs
-                </span>
-              </p>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Monthly Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Present</p>
-                <p className="text-2xl font-bold text-green-600">{stats.present}</p>
-              </div>
-              <CheckCircle className="h-8 w-8 text-green-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Late</p>
-                <p className="text-2xl font-bold text-yellow-600">{stats.late}</p>
-              </div>
-              <AlertCircle className="h-8 w-8 text-yellow-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Absent</p>
-                <p className="text-2xl font-bold text-red-600">{stats.absent}</p>
-              </div>
-              <MinusCircle className="h-8 w-8 text-red-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Half Day</p>
-                <p className="text-2xl font-bold text-blue-600">{stats.halfDay}</p>
-              </div>
-              <Clock className="h-8 w-8 text-blue-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">On Leave</p>
-                <p className="text-2xl font-bold text-purple-600">{stats.onLeave}</p>
-              </div>
-              <Calendar className="h-8 w-8 text-purple-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Recent Attendance */}
+      {/* Monthly summary — compact, single row instead of 5 identical cards */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-xl">Recent Attendance</CardTitle>
+          <CardTitle className="text-lg">This Month</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col sm:flex-row gap-4 items-center justify-between text-sm">
+            <div className="flex items-center gap-2">
+              <CheckCircle className="h-4 w-4 text-green-600 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">Present</p>
+                <p className="font-medium">{stats.present}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-yellow-600 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">Late</p>
+                <p className="font-medium">{stats.late}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <MinusCircle className="h-4 w-4 text-red-600 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">Absent</p>
+                <p className="font-medium">{stats.absent}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-blue-600 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">Half Day</p>
+                <p className="font-medium">{stats.halfDay}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-purple-600 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">On Leave</p>
+                <p className="font-medium">{stats.onLeave}</p>
+              </div>
+            </div>
+            <Separator orientation="vertical" className="hidden sm:block" />
+            <div className="flex items-center gap-2 font-medium text-foreground">
+              <span className="text-muted-foreground text-sm uppercase tracking-wider">Total days:</span>
+              <span className="ml-1">
+                {stats.present + stats.late + stats.absent + stats.halfDay + stats.onLeave}
+              </span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recent attendance */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Recent Attendance</CardTitle>
         </CardHeader>
         <CardContent>
           {recentAttendance.length === 0 ? (
             <div className="text-center py-8">
-              <Calendar className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
+              <Calendar className="h-8 w-8 mx-auto text-muted-foreground/40 mb-3" />
               <p className="text-muted-foreground">No attendance records yet</p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {recentAttendance.map((record) => (
                 <div
                   key={record.id}
-                  className="flex items-center justify-between p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
+                  className="flex items-center justify-between p-3 rounded-lg border border-background/50 hover:border-border/50 transition-colors"
                 >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                      <User className="h-5 w-5 text-primary" />
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                      <User className="h-4 w-4 text-primary" />
                     </div>
                     <div>
                       <p className="font-medium">{getDayLabel(new Date(record.date))}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {format(new Date(record.date), "MMMM d, yyyy")}
+                      <p className="text-xs text-muted-foreground">
+                        {formatDate(new Date(record.date))}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Badge className={cn(statusStyles[record.status as keyof typeof statusStyles] || "bg-gray-100 text-gray-800")}>
-                      {record.status}
+                    <Badge className={cn(statusStyles[record.status])}>
+                      {statusLabels[record.status]}
                     </Badge>
                     {record.punchIn && record.punchOut && (
-                      <span className="text-sm text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {calculateWorkHours(record.punchIn, record.punchOut)}h
-                      </span>
-                    )}
-                    {record.punchIn && !record.punchOut && (
-                      <span className="text-sm text-yellow-600 font-mono">
-                        {formatTime(record.punchIn)} - Active
                       </span>
                     )}
                   </div>

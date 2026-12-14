@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -173,12 +174,14 @@ export default function DashboardLayout({ children, session }: DashboardLayoutPr
                   </div>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56" align="end" side="top" sideOffset={8}>
-                  <DropdownMenuLabel className="font-normal">
-                    <div className="flex flex-col gap-1">
-                      <p className="text-sm font-medium">{session.user.name ?? "User"}</p>
-                      <p className="text-xs text-muted-foreground">{session.user.email ?? ""}</p>
-                    </div>
-                  </DropdownMenuLabel>
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="font-normal">
+                      <div className="flex flex-col gap-1">
+                        <p className="text-sm font-medium">{session.user.name ?? "User"}</p>
+                        <p className="text-xs text-muted-foreground">{session.user.email ?? ""}</p>
+                      </div>
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
                     {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}

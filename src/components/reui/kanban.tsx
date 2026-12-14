@@ -491,6 +491,7 @@ function Kanban<T>({
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event
+      const live = valueRef.current
       console.log("[kanban] dragEnd", { active: active.id, over: over?.id })
       lastOverIdRef.current = null
       setActiveId(null)
@@ -506,16 +507,16 @@ function Kanban<T>({
 
       // Handle item move callback
       if (onMove && !isColumn(active.id)) {
-        const activeContainer = findContainer(active.id)
-        const overContainer = findContainer(over.id)
+        const activeContainer = (Object.keys(live).includes(active.id as string) ? active.id as string : Object.keys(live).find((key) => (live[key] as any[]).some((item: any) => getItemValueRef.current(item) === active.id)))
+        const overContainer = (Object.keys(live).includes(over.id as string) ? over.id as string : Object.keys(live).find((key) => (live[key] as any[]).some((item: any) => getItemValueRef.current(item) === over.id)))
 
         if (activeContainer && overContainer) {
-          const activeIndex = columns[activeContainer].findIndex(
+          const activeIndex = live[activeContainer].findIndex(
             (item: T) => getItemValue(item) === active.id
           )
           const overIndex = isColumn(over.id)
-            ? columns[overContainer].length
-            : columns[overContainer].findIndex(
+            ? live[overContainer].length
+            : live[overContainer].findIndex(
                 (item: T) => getItemValue(item) === over.id
               )
 
@@ -539,7 +540,7 @@ function Kanban<T>({
         const overIndex = columnIds.indexOf(over.id as string)
         if (activeIndex !== overIndex) {
           const newOrder = arrayMove(
-            Object.keys(columns),
+            Object.keys(live),
             activeIndex,
             overIndex
           )
@@ -560,8 +561,8 @@ function Kanban<T>({
         return
       }
 
-      const activeContainer = findContainer(active.id)
-      const overContainer = findContainer(over.id)
+      const activeContainer = (Object.keys(live).includes(active.id as string) ? active.id as string : Object.keys(live).find((key) => (live[key] as any[]).some((item: any) => getItemValueRef.current(item) === active.id)))
+      const overContainer = (Object.keys(live).includes(over.id as string) ? over.id as string : Object.keys(live).find((key) => (live[key] as any[]).some((item: any) => getItemValueRef.current(item) === over.id)))
 
       // Handle item reordering within the same column
       if (
@@ -570,41 +571,31 @@ function Kanban<T>({
         activeContainer === overContainer
       ) {
         const container = activeContainer
-        const activeIndex = columns[container].findIndex(
+        const activeIndex = live[container].findIndex(
           (item: T) => getItemValue(item) === active.id
         )
-        const overIndex = columns[container].findIndex(
+        const overIndex = live[container].findIndex(
           (item: T) => getItemValue(item) === over.id
         )
 
         if (activeIndex !== overIndex) {
           const newColumns = {
-            ...columns,
-            [container]: arrayMove(columns[container], activeIndex, overIndex),
+            ...live,
+            [container]: arrayMove(live[container], activeIndex, overIndex),
           }
           setColumns(newColumns)
           commitChange(newColumns, event, "item")
         } else {
           // Cross-column moves are applied during dragOver, so the current
           // value is already final.
-          commitChange(columns, event, "item")
+          commitChange(live, event, "item")
         }
       } else {
-        commitChange(columns, event, "item")
+        commitChange(live, event, "item")
       }
       dragOriginRef.current = null
     },
-    [
-      columnIds,
-      columns,
-      findContainer,
-      getItemValue,
-      isColumn,
-      setColumns,
-      onMove,
-      onDragEnd,
-      commitChange,
-    ]
+    [columnIds, isColumn, setColumns, onMove, onDragEnd, commitChange]
   )
 
   const contextValue = useMemo(

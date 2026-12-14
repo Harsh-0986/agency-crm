@@ -88,18 +88,26 @@ export default function TasksClient({
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyTask);
   const [saving, setSaving] = useState(false);
 
+  const assignees = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; email: string }>();
+    for (const task of tasks) for (const a of task.assignments) map.set(a.user.id, a.user);
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [tasks]);
+
   const filtered = useMemo(() => {
     return tasks.filter((t) => {
       if (projectFilter !== "all" && t.projectId !== projectFilter) return false;
+      if (assigneeFilter !== "all" && !t.assignments.some((a) => a.user.id === assigneeFilter)) return false;
       if (q && !t.name.toLowerCase().includes(q.toLowerCase()) && !t.project.name.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     });
-  }, [tasks, projectFilter, q]);
+  }, [tasks, projectFilter, assigneeFilter, q]);
 
   const columns = useMemo(() => {
     const m = {} as Record<string, Task[]>;
@@ -173,6 +181,15 @@ export default function TasksClient({
               {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
             </SelectContent>
           </Select>
+          {isOwner && (
+            <Select value={assigneeFilter} onValueChange={(v) => setAssigneeFilter(v ?? "all")}>
+              <SelectTrigger className="w-full sm:w-44"><SelectValue placeholder="All users">{assigneeFilter === "all" ? "All users" : (assignees.find((u) => u.id === assigneeFilter)?.name ?? "All users")}</SelectValue></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All users</SelectItem>
+                {assignees.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           <div className="flex rounded-lg border p-1">
             <Button variant={view === "kanban" ? "secondary" : "ghost"} size="sm" onClick={() => setView("kanban")}>
               <LayoutGrid className="mr-1.5 h-4 w-4" /> Kanban

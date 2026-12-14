@@ -88,6 +88,7 @@ export default function ProjectsClient({
   const isOwner = session.user.role === "OWNER";
   const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [view, setView] = useState<"kanban" | "list">("kanban");
+  const [userFilter, setUserFilter] = useState<string>("all");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -179,15 +180,32 @@ export default function ProjectsClient({
             {isOwner ? "Manage projects, assignments, and delivery stages. Drag cards to move." : "Projects assigned to you."}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border p-1">
-            <Button variant={view === "kanban" ? "secondary" : "ghost"} size="sm" onClick={() => setView("kanban")}>
-              <LayoutGrid className="mr-1.5 h-4 w-4" /> Kanban
-            </Button>
-            <Button variant={view === "list" ? "secondary" : "ghost"} size="sm" onClick={() => setView("list")}>
-              <List className="mr-1.5 h-4 w-4" /> List
-            </Button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isOwner && (
+            <Select value={userFilter} onValueChange={(v) => setUserFilter(v || "all")}>
+              <SelectTrigger className="w-full sm:w-52">
+                <SelectValue placeholder="All users">
+                  {userFilter === "all" ? "All users" : (employees.find((e) => e.id === userFilter)?.name ?? "All users")}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All users</SelectItem>
+                {employees.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {isOwner && (
+            <div className="flex rounded-lg border p-1">
+              <Button variant={view === "kanban" ? "secondary" : "ghost"} size="sm" onClick={() => setView("kanban")}>
+                <LayoutGrid className="mr-1.5 h-4 w-4" /> Kanban
+              </Button>
+              <Button variant={view === "list" ? "secondary" : "ghost"} size="sm" onClick={() => setView("list")}>
+                <List className="mr-1.5 h-4 w-4" /> List
+              </Button>
+            </div>
+          )}
           {isOwner && (
             <Button onClick={openCreate}>
               <Plus className="mr-2 h-4 w-4" /> New project
@@ -196,7 +214,7 @@ export default function ProjectsClient({
         </div>
       </div>
 
-      {view === "kanban" ? (
+      {(isOwner ? view === "kanban" : false) ? (
         <div className="overflow-x-auto pb-2">
           <Kanban<Project>
             value={columns}

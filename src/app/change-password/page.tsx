@@ -59,8 +59,8 @@ export default function ChangePasswordPage() {
       toast.success("Password changed successfully!");
       // Refresh JWT so mustChangePassword is updated
       await update();
-      router.push("/dashboard");
-      router.refresh();
+      // Hard navigation ensures the updated session cookie is used by server components
+      window.location.href = "/dashboard";
     } catch {
       toast.error("Something went wrong. Please try again.");
     } finally {

@@ -94,14 +94,19 @@ export default function ProjectsClient({
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
 
+  const filteredProjects = useMemo(() => {
+    if (userFilter === "all") return projects;
+    return projects.filter((p) => p.assignments.some((a) => a.user.id === userFilter));
+  }, [projects, userFilter]);
+
   const columns = useMemo(() => {
     const m = {} as Record<string, Project[]>;
     for (const s of STAGES) m[s.key] = [];
-    for (const p of projects) {
+    for (const p of filteredProjects) {
       (m[p.stage] ||= []).push(p);
     }
     return m;
-  }, [projects]);
+  }, [filteredProjects]);
 
   const refresh = async () => {
     const res = await fetch("/api/projects", { cache: "no-store" });
@@ -352,30 +357,33 @@ export default function ProjectsClient({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Project</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead>Owner</TableHead>
-                    <TableHead>Stage</TableHead>
-                    <TableHead>Payment</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead>Assigned</TableHead>
+                    <TableHead>Contact</TableHead>
+                    {isOwner && <TableHead>Owner</TableHead>}
+                    {isOwner && <TableHead>Stage</TableHead>}
+                    {isOwner && <TableHead>Payment</TableHead>}
+                    {isOwner && <TableHead className="text-right">Amount</TableHead>}
+                    {isOwner && <TableHead>Assigned</TableHead>}
                     {isOwner && <TableHead className="text-right">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {projects.length === 0 ? (
-                    <TableRow><TableCell colSpan={isOwner ? 8 : 7} className="py-10 text-center text-muted-foreground">No projects found.</TableCell></TableRow>
-                  ) : projects.map((p) => (
+                  {filteredProjects.length === 0 ? (
+                    <TableRow><TableCell colSpan={isOwner ? 8 : 2} className="py-10 text-center text-muted-foreground">No projects found.</TableCell></TableRow>
+                  ) : filteredProjects.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">
                         <Link href={`/dashboard/projects/${p.id}`} className="hover:underline">{p.name}</Link>
-                        <div className="text-xs text-muted-foreground">{p._count?.tasks ?? 0} tasks</div>
+                        {isOwner && <div className="text-xs text-muted-foreground">{p._count?.tasks ?? 0} tasks</div>}
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{p.clientName || "—"}</TableCell>
-                      <TableCell className="text-muted-foreground">{p.ownerName || "—"}</TableCell>
-                      <TableCell><Badge variant="outline" className={cn(stageBadge[p.stage])}>{STAGES.find((s) => s.key === p.stage)?.label}</Badge></TableCell>
-                      <TableCell><Badge variant="outline" className={cn(paymentBadge[p.paymentStatus])}>{p.paymentStatus}</Badge></TableCell>
-                      <TableCell className="text-right tabular-nums">{p.amountRs != null ? `₹${p.amountRs.toLocaleString()}` : "—"}</TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{p.assignments.map((a) => a.user.name.split(" ")[0]).join(", ") || "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <div>{p.clientName || "—"}</div>
+                        {p.phone && <div className="text-xs text-muted-foreground">{p.phone}</div>}
+                      </TableCell>
+                      {isOwner && <TableCell className="text-muted-foreground">{p.ownerName || "—"}</TableCell>}
+                      {isOwner && <TableCell><Badge variant="secondary" className={cn("border-0", stageBadge[p.stage])}>{STAGES.find((s) => s.key === p.stage)?.label}</Badge></TableCell>}
+                      {isOwner && <TableCell><Badge variant="secondary" className={cn("border-0", paymentBadge[p.paymentStatus])}>{p.paymentStatus}</Badge></TableCell>}
+                      {isOwner && <TableCell className="text-right tabular-nums">{p.amountRs != null ? `Rs ${Number(p.amountRs).toLocaleString()}` : "—"}</TableCell>}
+                      {isOwner && <TableCell className="text-muted-foreground text-sm">{p.assignments.map((a) => a.user.name.split(" ")[0]).join(", ") || "—"}</TableCell>}
                       {isOwner && (
                         <TableCell className="text-right">
                           <DropdownMenu>

@@ -22,15 +22,22 @@ export async function GET(req: Request) {
 
     const isOwner = session.user.role === "OWNER";
     const tasks = await db.task.findMany({
-      where: isOwner ? {} : { project: { assignments: { some: { userId: session.user.id } } } },
+      where: isOwner ? {} : { assignments: { some: { userId: session.user.id } } },
       orderBy: { createdAt: "desc" },
       include: {
         assignments: { include: { user: { select: { id: true, name: true, email: true } } } },
-        project: { select: { id: true, name: true, stage: true } },
+        project: { select: { id: true, name: true, clientName: true, phone: true, stage: true } },
       },
     });
 
-    return NextResponse.json(tasks);
+    const result = isOwner
+      ? tasks
+      : tasks.map((t) => ({
+          ...t,
+          project: { id: t.project.id, name: t.project.name, clientName: t.project.clientName, phone: t.project.phone },
+        }));
+
+    return NextResponse.json(result);
   } catch (e) {
     console.error("Tasks GET error:", e);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

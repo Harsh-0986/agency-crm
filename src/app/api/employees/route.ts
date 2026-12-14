@@ -1,8 +1,8 @@
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hash } from "bcryptjs";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireOwnerOrApiKey } from "@/lib/api-auth";
 
 const createEmployeeSchema = z.object({
   name: z.string().min(2),
@@ -16,12 +16,10 @@ const createEmployeeSchema = z.object({
   password: z.string().min(8).optional(),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id || session.user.role !== "OWNER") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const access = await requireOwnerOrApiKey(req);
+    if (!access.ok) return access.response;
 
     const employees = await db.user.findMany({
       where: { role: "EMPLOYEE" },
@@ -49,10 +47,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id || session.user.role !== "OWNER") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const access = await requireOwnerOrApiKey(req);
+    if (!access.ok) return access.response;
+    const session = access.session;
 
     const body = await req.json();
     const validated = createEmployeeSchema.safeParse(body);
@@ -94,7 +91,7 @@ export async function POST(req: Request) {
         password: hashedPassword,
         role: "EMPLOYEE",
         mustChangePassword: true,
-        createdById: session.user.id,
+        createdById: session?.user?.id ?? null,
       },
       select: {
         id: true,

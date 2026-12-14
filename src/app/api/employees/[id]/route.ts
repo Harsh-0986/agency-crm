@@ -1,8 +1,8 @@
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hash } from "bcryptjs";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireOwnerOrApiKey } from "@/lib/api-auth";
 
 const updateEmployeeSchema = z.object({
   name: z.string().min(2).optional(),
@@ -22,10 +22,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id || session.user.role !== "OWNER") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const access = await requireOwnerOrApiKey(req);
+    if (!access.ok) return access.response;
+    const session = access.session;
 
     const { id } = await params;
     const body = await req.json();
@@ -106,15 +105,14 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id || session.user.role !== "OWNER") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const access = await requireOwnerOrApiKey(req);
+    if (!access.ok) return access.response;
+    const session = access.session;
 
     const { id } = await params;
 
     // Prevent deleting self
-    if (id === session.user.id) {
+    if (session?.user?.id && id === session.user.id) {
       return NextResponse.json({ error: "Cannot delete yourself" }, { status: 400 });
     }
 

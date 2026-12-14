@@ -78,7 +78,7 @@ async function EmployeeDetailData({ id }: { id: string }) {
     orderBy: { date: "desc" },
   });
 
-  return <EmployeeDetailClient employee={employee as any} monthAttendances={monthAttendances as any} />;
+  return <EmployeeDetailClient employee={employee as any} monthAttendances={monthAttendances as any} backHref="/dashboard/employees" />;
 }
 
 function SkeletonPage() {

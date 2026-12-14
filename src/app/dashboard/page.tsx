@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import DashboardClient from "./DashboardClient";
+import EmployeeDetailClient from "./employees/[id]/EmployeeDetailClient";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -13,7 +14,7 @@ export default async function DashboardPage() {
 
   return (
     <Suspense fallback={<DashboardSkeleton />}>
-      <DashboardData userId={session.user.id} name={session.user.name} session={session} />
+      <DashboardData userId={session.user.id} session={session} />
     </Suspense>
   );
 }
@@ -23,12 +24,72 @@ async function DashboardData({
   session,
 }: {
   userId: string;
-  name?: string | null;
   session: any;
 }) {
+  const isOwner = session.user.role === "OWNER";
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59);
+  const thirtyDaysAgo = new Date(today);
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+  if (!isOwner) {
+    const [employee, monthAttendances] = await Promise.all([
+      db.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          employeeId: true,
+          department: true,
+          position: true,
+          phone: true,
+          address: true,
+          hireDate: true,
+          isActive: true,
+          createdAt: true,
+          role: true,
+          projectAssignments: {
+            where: { project: { archivedAt: null } },
+            include: { project: { select: { id: true, name: true, stage: true, clientName: true } } },
+            orderBy: { createdAt: "desc" },
+          },
+          taskAssignments: {
+            include: {
+              task: {
+                select: {
+                  id: true,
+                  name: true,
+                  status: true,
+                  priority: true,
+                  dueDate: true,
+                  percentComplete: true,
+                  updatedAt: true,
+                  projectId: true,
+                  project: { select: { id: true, name: true } },
+                },
+              },
+            },
+            orderBy: { createdAt: "desc" },
+          },
+          attendances: {
+            where: { date: { gte: thirtyDaysAgo } },
+            orderBy: { date: "desc" },
+          },
+        },
+      }),
+      db.attendance.findMany({
+        where: { userId, date: { gte: startOfMonth, lte: monthEnd } },
+        orderBy: { date: "desc" },
+      }),
+    ]);
+
+    if (employee) {
+      return <EmployeeDetailClient employee={employee as any} monthAttendances={monthAttendances as any} title="My dashboard" />;
+    }
+  }
 
   const [recentAttendance, todayAttendance, monthlyAttendance] = await Promise.all([
     db.attendance.findMany({

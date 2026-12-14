@@ -127,9 +127,13 @@ function DetailRow({ icon: Icon, label, value }: { icon: any; label: string; val
 export default function EmployeeDetailClient({
   employee,
   monthAttendances,
+  backHref,
+  title,
 }: {
   employee: Employee;
   monthAttendances: Attendance[];
+  backHref?: string;
+  title?: string;
 }) {
   const router = useRouter();
   const tasks = employee.taskAssignments.map((a) => a.task);
@@ -169,12 +173,14 @@ export default function EmployeeDetailClient({
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-4">
-          <Button variant="outline" size="icon" onClick={() => router.push("/dashboard/employees")} className="mt-1 shrink-0">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+          {backHref ? (
+            <Button variant="outline" size="icon" onClick={() => router.push(backHref)} className="mt-1 shrink-0">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          ) : null}
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-3xl font-semibold tracking-tight">{employee.name}</h1>
+              <h1 className="text-3xl font-semibold tracking-tight">{title || employee.name}</h1>
               <Badge variant="secondary" className={cn("border-0 px-2.5 py-1", employee.isActive ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" : "bg-muted text-muted-foreground")}>
                 {employee.isActive ? "Active" : "Inactive"}
               </Badge>
@@ -184,7 +190,7 @@ export default function EmployeeDetailClient({
             </p>
           </div>
         </div>
-        <Button variant="outline" onClick={() => router.push("/dashboard/employees")}>Back to employees</Button>
+        {backHref ? <Button variant="outline" onClick={() => router.push(backHref)}>Back to employees</Button> : null}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

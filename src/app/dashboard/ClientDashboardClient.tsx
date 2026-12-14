@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Session } from "next-auth";
 
+type Task = { id: string; name: string; status: string; priority: string; dueDate: string | Date | null; percentComplete: number };
 type Project = {
   id: string;
   name: string;
@@ -14,8 +15,16 @@ type Project = {
   stage: string;
   deliverables: { id: string; name: string; totalPromised: number; doneTillDate: number }[];
   updates: { id: string; title: string; body: string | null; createdAt: string | Date; createdByName: string | null }[];
-  tasks: { id: string; name: string; status: string; priority: string; dueDate: string | Date | null; percentComplete: number }[];
+  tasks: Task[];
 };
+
+const STAGES = [
+  { key: "TODO", label: "Todo" },
+  { key: "IN_PROGRESS", label: "In Progress" },
+  { key: "IN_MEETING", label: "In Meeting" },
+  { key: "IN_REVIEW", label: "In Review" },
+  { key: "COMPLETED", label: "Completed" },
+] as const;
 
 function fmt(d: string | Date | null | undefined) {
   if (!d) return "—";
@@ -94,32 +103,38 @@ export default function ClientDashboardClient({ session, projects }: { session: 
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold">Tasks</h3>
-              <div className="overflow-x-auto rounded-xl border">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/30">
-                      <TableHead className="px-4">Task</TableHead>
-                      <TableHead className="px-4">Status</TableHead>
-                      <TableHead className="px-4">Priority</TableHead>
-                      <TableHead className="px-4">Due</TableHead>
-                      <TableHead className="px-4 text-right">Progress</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {project.tasks.length === 0 ? (
-                      <TableRow><TableCell colSpan={5} className="px-4 py-6 text-center text-sm text-muted-foreground">No tasks yet.</TableCell></TableRow>
-                    ) : project.tasks.map((task) => (
-                      <TableRow key={task.id}>
-                        <TableCell className="px-4 py-3 font-medium">{task.name}</TableCell>
-                        <TableCell className="px-4 py-3"><Badge variant="secondary" className="border-0">{task.status.replace(/_/g, " ")}</Badge></TableCell>
-                        <TableCell className="px-4 py-3 text-muted-foreground">{task.priority}</TableCell>
-                        <TableCell className="px-4 py-3 text-muted-foreground">{fmt(task.dueDate)}</TableCell>
-                        <TableCell className="px-4 py-3 text-right">{task.percentComplete}%</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold">Tasks</h3>
+                <span className="text-xs text-muted-foreground">{project.tasks.length} task{project.tasks.length === 1 ? "" : "s"}</span>
+              </div>
+              <div className="overflow-x-auto pb-1">
+                <div className="grid min-w-[900px] grid-cols-5 gap-3">
+                  {STAGES.map((stage) => {
+                    const items = project.tasks.filter((t) => t.status === stage.key);
+                    return (
+                      <div key={stage.key} className="rounded-xl border bg-muted/20 p-3 min-h-[140px]">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{stage.label}</p>
+                          <span className="text-xs text-muted-foreground">{items.length}</span>
+                        </div>
+                        <div className="space-y-2">
+                          {items.length === 0 ? (
+                            <p className="text-xs text-muted-foreground px-1 py-2">No tasks</p>
+                          ) : items.map((task) => (
+                            <div key={task.id} className="rounded-lg border bg-background p-3 shadow-sm">
+                              <p className="text-sm font-medium leading-snug">{task.name}</p>
+                              <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                                <span>{task.priority}</span>
+                                <span>{task.percentComplete}%</span>
+                              </div>
+                              {task.dueDate && <p className="mt-1 text-[11px] text-muted-foreground">Due {fmt(task.dueDate)}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </CardContent>

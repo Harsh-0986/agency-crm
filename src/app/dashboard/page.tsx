@@ -1,46 +1,48 @@
+import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/utils";
 import DashboardClient from "./DashboardClient";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default async function DashboardPage() {
   const session = await auth();
-  if (!session) {
-    redirect("/login");
-  }
+  if (!session) redirect("/login");
+  if (session.user.mustChangePassword) redirect("/change-password");
 
-  if (session.user.mustChangePassword) {
-    redirect("/change-password");
-  }
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardData userId={session.user.id} name={session.user.name} session={session} />
+    </Suspense>
+  );
+}
 
-  // Get recent attendance for the user
-  const recentAttendance = await db.attendance.findMany({
-    where: { userId: session.user.id },
-    orderBy: { date: "desc" },
-    take: 5,
-  });
-
-  // Get today's attendance
+async function DashboardData({
+  userId,
+  session,
+}: {
+  userId: string;
+  name?: string | null;
+  session: any;
+}) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const todayAttendance = await db.attendance.findUnique({
-    where: {
-      userId_date: {
-        userId: session.user.id,
-        date: today,
-      },
-    },
-  });
-
-  // Get stats for the month
   const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-  const monthlyAttendance = await db.attendance.findMany({
-    where: {
-      userId: session.user.id,
-      date: { gte: startOfMonth },
-    },
-  });
+
+  const [recentAttendance, todayAttendance, monthlyAttendance] = await Promise.all([
+    db.attendance.findMany({
+      where: { userId },
+      orderBy: { date: "desc" },
+      take: 5,
+    }),
+    db.attendance.findUnique({
+      where: { userId_date: { userId, date: today } },
+    }),
+    db.attendance.findMany({
+      where: { userId, date: { gte: startOfMonth } },
+    }),
+  ]);
 
   const stats = {
     present: monthlyAttendance.filter((a) => a.status === "PRESENT").length,
@@ -57,5 +59,54 @@ export default async function DashboardPage() {
       todayAttendance={todayAttendance}
       stats={stats}
     />
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div>
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="mt-2 h-4 w-72" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <Card>
+          <CardHeader className="border-b">
+            <Skeleton className="h-5 w-20" />
+            <Skeleton className="mt-2 h-4 w-48" />
+          </CardHeader>
+          <CardContent className="p-5 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Skeleton className="h-24 w-full rounded-xl" />
+              <Skeleton className="h-24 w-full rounded-xl" />
+            </div>
+            <Skeleton className="h-10 w-36" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="border-b">
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="mt-2 h-4 w-36" />
+          </CardHeader>
+          <CardContent className="p-5">
+            <div className="grid grid-cols-2 gap-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-20 w-full rounded-xl" />
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+      <Card>
+        <CardHeader className="border-b">
+          <Skeleton className="h-5 w-36" />
+        </CardHeader>
+        <CardContent className="p-5 space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

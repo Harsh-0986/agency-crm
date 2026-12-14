@@ -49,6 +49,8 @@ import {
   Building2,
   User,
   Loader2,
+  Copy,
+  RefreshCw,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -106,6 +108,7 @@ export default function EmployeesClient({ session, employees: initialEmployees }
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<typeof employees[0] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [createdCredentials, setCreatedCredentials] = useState<{ name: string; email: string; password: string } | null>(null);
 
   const form = useForm<EmployeeFormData>({
     resolver: zodResolver(employeeSchema),
@@ -174,6 +177,10 @@ export default function EmployeesClient({ session, employees: initialEmployees }
       }
 
       toast.success(editingEmployee ? "Employee updated" : "Employee created");
+
+      if (!editingEmployee) {
+        setCreatedCredentials({ name: data.name, email: data.email, password: data.password || "" });
+      }
 
       const refreshed = await fetch("/api/employees").then((r) => r.json());
       setEmployees(refreshed);
@@ -524,12 +531,42 @@ export default function EmployeesClient({ session, employees: initialEmployees }
                       {editingEmployee ? "New Password (leave blank to keep current)" : "Default Password"}
                     </FormLabel>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      {editingEmployee ? (
+                        <Input type="password" {...field} />
+                      ) : (
+                        <div className="flex gap-2">
+                          <Input type="text" {...field} className="font-mono" />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => {
+                              const v = form.getValues("password") || "";
+                              if (v) {
+                                navigator.clipboard.writeText(v);
+                                toast.success("Password copied");
+                              }
+                            }}
+                            aria-label="Copy password"
+                          >
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => form.setValue("password", generateDefaultPassword(), { shouldDirty: true })}
+                            aria-label="Regenerate password"
+                          >
+                            <RefreshCw className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
                     </FormControl>
                     <FormDescription>
                       {editingEmployee
                         ? "Leave blank to keep the current password"
-                        : "A secure default password will be generated. Employee must change it on first login."}
+                        : "Share this password with the employee. They must change it on first login."}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -553,6 +590,52 @@ export default function EmployeesClient({ session, employees: initialEmployees }
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!createdCredentials} onOpenChange={(open) => !open && setCreatedCredentials(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Employee created</DialogTitle>
+            <DialogDescription>
+              Share these login details with the employee. The password won&apos;t be shown again.
+            </DialogDescription>
+          </DialogHeader>
+          {createdCredentials && (
+            <div className="space-y-3">
+              <div className="rounded-lg border p-4">
+                <p className="text-xs text-muted-foreground">Name</p>
+                <p className="mt-1 text-sm font-medium">{createdCredentials.name}</p>
+              </div>
+              <div className="rounded-lg border p-4">
+                <p className="text-xs text-muted-foreground">Email</p>
+                <p className="mt-1 text-sm font-medium">{createdCredentials.email}</p>
+              </div>
+              <div className="rounded-lg border p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Default password</p>
+                    <p className="mt-1 font-mono text-sm font-medium">{createdCredentials.password}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(createdCredentials.password);
+                      toast.success("Password copied");
+                    }}
+                  >
+                    <Copy className="mr-2 h-4 w-4" />
+                    Copy
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setCreatedCredentials(null)}>Done</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

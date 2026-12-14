@@ -84,6 +84,7 @@ export default function TasksClient({
 }) {
   const router = useRouter();
   const isOwner = session.user.role === "OWNER";
+  const canEditTasks = !!session.user;
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [projectFilter, setProjectFilter] = useState<string>("all");
@@ -180,7 +181,7 @@ export default function TasksClient({
               <List className="mr-1.5 h-4 w-4" /> List
             </Button>
           </div>
-          {isOwner && (
+          {canEditTasks && (
             <Button onClick={() => { setForm(emptyTask); setOpen(true); }}>
               <Plus className="mr-2 h-4 w-4" /> New task
             </Button>
@@ -213,7 +214,7 @@ export default function TasksClient({
               {STAGES.map((col) => {
                 const items = columns[col.key] || [];
                 return (
-                  <KanbanColumn key={col.key} value={col.key} disabled={!isOwner}>
+                  <KanbanColumn key={col.key} value={col.key} disabled={!canEditTasks}>
                     <Frame spacing="sm" className="h-full min-h-[320px]">
                       <FrameHeader className="flex flex-row items-center gap-2 px-3 py-2.5">
                         <div className={cn("size-2.5 rounded-full", col.dot)} />
@@ -224,7 +225,7 @@ export default function TasksClient({
                         {items.length === 0 ? (
                           <div className="flex h-24 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">No tasks</div>
                         ) : items.map((t) => (
-                          <KanbanItem key={t.id} value={t.id} disabled={!isOwner}>
+                          <KanbanItem key={t.id} value={t.id} disabled={!canEditTasks}>
                             <KanbanItemHandle className="block">
                               <Frame variant="ghost" spacing="sm" className="p-0">
                                 <FramePanel className="p-3 hover:bg-muted/30 transition-colors">
@@ -248,7 +249,7 @@ export default function TasksClient({
                                         <span className="truncate">{t.project.name}</span>
                                       </Link>
                                     </div>
-                                    {isOwner && (
+                                    {canEditTasks && (
                                       <div onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
                                         <DropdownMenu>
                                           <DropdownMenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
@@ -310,12 +311,12 @@ export default function TasksClient({
                     <TableHead>Due</TableHead>
                     <TableHead>%</TableHead>
                     <TableHead>Assigned to</TableHead>
-                    {isOwner && <TableHead className="text-right">Actions</TableHead>}
+                    {canEditTasks && <TableHead className="text-right">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.length === 0 ? (
-                    <TableRow><TableCell colSpan={isOwner ? 8 : 7} className="py-10 text-center text-muted-foreground">No tasks found.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={canEditTasks ? 8 : 7} className="py-10 text-center text-muted-foreground">No tasks found.</TableCell></TableRow>
                   ) : filtered.map((t) => (
                     <TableRow key={t.id}>
                       <TableCell className="font-medium">
@@ -328,7 +329,7 @@ export default function TasksClient({
                       <TableCell className="text-muted-foreground">{fmtDate(t.dueDate) || "—"}</TableCell>
                       <TableCell className="tabular-nums">{t.percentComplete}%</TableCell>
                       <TableCell className="text-muted-foreground">{t.assignments?.map((a) => a.user.name).join(", ") || "—"}</TableCell>
-                      {isOwner && (
+                      {canEditTasks && (
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40">

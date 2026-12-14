@@ -23,7 +23,6 @@ async function ProjectsData({ session }: { session: any }) {
 
   const [projects, employees] = await Promise.all([
     db.project.findMany({
-      where: isOwner ? {} : { assignments: { some: { userId: session.user.id } } },
       orderBy: { createdAt: "desc" },
       include: {
         assignments: { include: { user: { select: { id: true, name: true, email: true } } } },

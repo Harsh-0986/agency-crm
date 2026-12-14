@@ -34,8 +34,7 @@ async function ProjectData({ id, session }: { id: string; session: any }) {
   if (!project) notFound();
 
   const isOwner = session.user.role === "OWNER";
-  const isAssigned = project.assignments.some((a) => a.userId === session.user.id);
-  if (!isOwner && !isAssigned) redirect("/dashboard/projects");
+  // All logged-in users can read projects.
 
   const employees = isOwner
     ? await db.user.findMany({ where: { role: "EMPLOYEE", isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } })

@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getProjectAccess } from "@/lib/project-access";
+import { logAudit } from "@/lib/audit";
 
 const schema = z.object({
   name: z.string().min(1).optional(),
@@ -39,7 +40,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const { id, taskId } = await params;
     const access = await getProjectAccess(req, id);
     if (!access.ok) return access.response;
-    if (access.role !== "OWNER") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Any authenticated user with project access can edit/delete tasks
 
     const body = await req.json();
     const v = schema.safeParse(body);
@@ -63,11 +64,23 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       };
     }
 
+    const before = await db.task.findUnique({ where: { id: taskId }, select: { name: true, status: true, priority: true, percentComplete: true, dueDate: true, startDate: true, remarks: true, links: true, content: true } });
+
     const task = await db.task.update({
       where: { id: taskId },
       data,
       include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     });
+
+    await logAudit({
+      entityType: "TASK",
+      entityId: taskId,
+      action: "UPDATED",
+      actorId: access.userId,
+      actorName: (access as any).userName ?? null,
+      details: { projectId: id, changes: d, before: before ?? null },
+    });
+
     return NextResponse.json(task);
   } catch (e) {
     console.error("Task PUT error:", e);
@@ -80,9 +93,20 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     const { id, taskId } = await params;
     const access = await getProjectAccess(req, id);
     if (!access.ok) return access.response;
-    if (access.role !== "OWNER") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Any authenticated user with project access can edit/delete tasks
 
+    const existing = await db.task.findUnique({ where: { id: taskId }, select: { name: true } });
     await db.task.delete({ where: { id: taskId } });
+
+    await logAudit({
+      entityType: "TASK",
+      entityId: taskId,
+      action: "DELETED",
+      actorId: access.userId,
+      actorName: (access as any).userName ?? null,
+      details: { projectId: id, name: existing?.name ?? null },
+    });
+
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error("Task DELETE error:", e);

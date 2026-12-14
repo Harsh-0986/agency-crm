@@ -37,12 +37,7 @@ export async function GET(req: Request) {
     const session = await auth();
     if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const where = session.user.role === "OWNER"
-      ? {}
-      : { assignments: { some: { userId: session.user.id } } };
-
     const projects = await db.project.findMany({
-      where,
       orderBy: { createdAt: "desc" },
       include: {
         assignments: { include: { user: { select: { id: true, name: true, email: true } } } },

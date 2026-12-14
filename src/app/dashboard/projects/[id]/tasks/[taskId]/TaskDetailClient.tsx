@@ -53,19 +53,23 @@ function toDateInput(v: string | null) {
   return d.toISOString().slice(0, 10);
 }
 
+type AuditLog = { id: string; action: string; actorName: string | null; details: string | null; createdAt: string | Date };
+
 export default function TaskDetailClient({
   session,
   project,
   task,
   employees,
+  auditLogs = [],
 }: {
   session: Session;
   project: { id: string; name: string };
   task: Task;
   employees: { id: string; name: string; email: string }[];
+  auditLogs?: AuditLog[];
 }) {
   const router = useRouter();
-  const isOwner = session.user.role === "OWNER";
+  const canEdit = !!session.user; // all logged-in users can edit tasks
   const [saving, setSaving] = useState(false);
 
   const [name, setName] = useState(task.name);
@@ -120,7 +124,7 @@ export default function TaskDetailClient({
           <span>/</span>
           <span className="truncate text-foreground">{name || "Untitled task"}</span>
         </div>
-        {isOwner && (
+        {canEdit && (
           <Button onClick={save} disabled={saving}>
             <Save className="mr-2 h-4 w-4" />
             {saving ? "Saving..." : "Save"}
@@ -131,7 +135,7 @@ export default function TaskDetailClient({
       <div className="space-y-6">
         {/* Title */}
         <div>
-          {isOwner ? (
+          {canEdit ? (
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -148,7 +152,7 @@ export default function TaskDetailClient({
           <div className="grid divide-y sm:divide-y-0 sm:divide-x sm:grid-cols-2 lg:grid-cols-3">
             <div className="p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><CheckCircle2 className="h-3.5 w-3.5" />Status</div>
-              {isOwner ? (
+              {canEdit ? (
                 <Select value={status} onValueChange={(v) => setStatus(v as Stage)}>
                   <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>{STAGES.map(s => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}</SelectContent>
@@ -160,7 +164,7 @@ export default function TaskDetailClient({
 
             <div className="p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><Flag className="h-3.5 w-3.5" />Priority</div>
-              {isOwner ? (
+              {canEdit ? (
                 <Select value={priority} onValueChange={(v) => setPriority(v as Priority)}>
                   <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -175,7 +179,7 @@ export default function TaskDetailClient({
 
             <div className="p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><User className="h-3.5 w-3.5" />Assigned to</div>
-              {isOwner ? (
+              {canEdit ? (
                 <div className="max-h-40 overflow-y-auto rounded-lg border p-2 space-y-1.5">
                   {employees.length === 0 ? (
                     <p className="text-xs text-muted-foreground px-1">No employees</p>
@@ -198,17 +202,17 @@ export default function TaskDetailClient({
 
             <div className="p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><Calendar className="h-3.5 w-3.5" />Start date</div>
-              {isOwner ? <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9" /> : <p className="text-sm">{startDate || "—"}</p>}
+              {canEdit ? <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9" /> : <p className="text-sm">{startDate || "—"}</p>}
             </div>
 
             <div className="p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><Calendar className="h-3.5 w-3.5" />Due date</div>
-              {isOwner ? <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="h-9" /> : <p className="text-sm">{dueDate || "—"}</p>}
+              {canEdit ? <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="h-9" /> : <p className="text-sm">{dueDate || "—"}</p>}
             </div>
 
             <div className="p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">%</div>
-              {isOwner ? <Input type="number" min={0} max={100} value={percentComplete} onChange={(e) => setPercentComplete(e.target.value)} className="h-9" /> : <p className="text-sm">{percentComplete}%</p>}
+              {canEdit ? <Input type="number" min={0} max={100} value={percentComplete} onChange={(e) => setPercentComplete(e.target.value)} className="h-9" /> : <p className="text-sm">{percentComplete}%</p>}
             </div>
           </div>
         </div>
@@ -216,11 +220,11 @@ export default function TaskDetailClient({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label className="text-muted-foreground">Remarks</Label>
-            {isOwner ? <Input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Short remarks..." /> : <p className="text-sm">{remarks || "—"}</p>}
+            {canEdit ? <Input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Short remarks..." /> : <p className="text-sm">{remarks || "—"}</p>}
           </div>
           <div className="space-y-2">
             <Label className="text-muted-foreground flex items-center gap-2"><Link2 className="h-3.5 w-3.5" />Links</Label>
-            {isOwner ? <Input value={links} onChange={(e) => setLinks(e.target.value)} placeholder="https://..." /> : (
+            {canEdit ? <Input value={links} onChange={(e) => setLinks(e.target.value)} placeholder="https://..." /> : (
               links ? <a href={links} target="_blank" rel="noreferrer" className="text-sm text-primary underline underline-offset-4 break-all">{links}</a> : <p className="text-sm">—</p>
             )}
           </div>
@@ -229,7 +233,7 @@ export default function TaskDetailClient({
         {/* Notion-like content area */}
         <div className="space-y-2">
           <Label className="text-muted-foreground">Notes / Description</Label>
-          {isOwner ? (
+          {canEdit ? (
             <textarea
               value={content}
               onChange={(e) => setContent(e.target.value)}
@@ -243,9 +247,42 @@ export default function TaskDetailClient({
           )}
         </div>
 
-        {!isOwner && (
-          <p className="text-xs text-muted-foreground">You can view this task because you are assigned to the project. Only admins can edit tasks.</p>
-        )}
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold">Audit trail</h2>
+            <p className="text-xs text-muted-foreground">Who changed this task and when.</p>
+          </div>
+          <div className="rounded-xl border bg-card divide-y">
+            {auditLogs.length === 0 ? (
+              <p className="p-4 text-sm text-muted-foreground">No activity yet.</p>
+            ) : auditLogs.map((log) => {
+              let details: any = null;
+              try { details = log.details ? JSON.parse(log.details) : null; } catch {}
+              return (
+                <div key={log.id} className="p-4 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm">
+                      <span className="font-medium">{log.actorName || "System"}</span>{" "}
+                      <span className="text-muted-foreground">{log.action.toLowerCase()}</span>{" "}
+                      <span className="text-muted-foreground">this task</span>
+                    </p>
+                    {details?.changes && (
+                      <p className="mt-1 text-xs text-muted-foreground break-words">
+                        Changed: {Object.keys(details.changes).filter((k) => details.changes[k] !== undefined).join(", ") || "—"}
+                      </p>
+                    )}
+                    {details?.name && log.action === "CREATED" && (
+                      <p className="mt-1 text-xs text-muted-foreground truncate">“{details.name}”</p>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground shrink-0">
+                    {new Date(log.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );

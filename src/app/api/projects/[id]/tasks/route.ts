@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getProjectAccess } from "@/lib/project-access";
+import { logAudit } from "@/lib/audit";
 
 const schema = z.object({
   name: z.string().min(1),
@@ -39,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     const access = await getProjectAccess(req, id);
     if (!access.ok) return access.response;
-    if (access.role !== "OWNER") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Any authenticated user with project access can create tasks
 
     const body = await req.json();
     const v = schema.safeParse(body);
@@ -61,6 +62,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         assignments: d.assigneeIds?.length ? { create: d.assigneeIds.map((userId) => ({ userId })) } : undefined,
       },
       include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
+    });
+
+    await logAudit({
+      entityType: "TASK",
+      entityId: task.id,
+      action: "CREATED",
+      actorId: access.userId,
+      actorName: (access as any).userName ?? null,
+      details: { projectId: id, name: task.name, status: task.status, priority: task.priority },
     });
 
     return NextResponse.json(task, { status: 201 });

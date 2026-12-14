@@ -58,7 +58,19 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (d.phone !== undefined) data.phone = d.phone || null;
     if (d.ownerName !== undefined) data.ownerName = d.ownerName || null;
     if (d.reference !== undefined) data.reference = d.reference || null;
-    if (d.stage !== undefined) data.stage = d.stage;
+    if (d.stage !== undefined) {
+      const existing = await db.project.findUnique({ where: { id }, select: { stage: true, completedAt: true, archivedAt: true } });
+      data.stage = d.stage;
+      if (d.stage === "COMPLETED") {
+        data.completedAt = existing?.stage === "COMPLETED" ? (existing.completedAt ?? new Date()) : new Date();
+        data.archivedAt = null;
+        data.completed = true;
+      } else {
+        data.completedAt = null;
+        data.archivedAt = null;
+        if (d.completed === undefined) data.completed = false;
+      }
+    }
     if (d.amountRs !== undefined) data.amountRs = d.amountRs;
     if (d.completed !== undefined) data.completed = d.completed;
     if (d.paymentStatus !== undefined) data.paymentStatus = d.paymentStatus;

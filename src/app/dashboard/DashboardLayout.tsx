@@ -41,6 +41,7 @@ import {
   Users,
   FolderKanban,
   ListTodo,
+  Archive,
 } from "lucide-react";
 import type { Session } from "next-auth";
 
@@ -49,6 +50,7 @@ const navigation = [
   { name: "My Attendance", href: "/dashboard/attendance", icon: CalendarDays },
   { name: "Projects", href: "/dashboard/projects", icon: FolderKanban },
   { name: "Tasks", href: "/dashboard/tasks", icon: ListTodo },
+  { name: "Archive", href: "/dashboard/projects/archive", icon: Archive },
 ];
 
 const adminNavigation = [
@@ -68,6 +70,9 @@ export default function DashboardLayout({ children, session }: DashboardLayoutPr
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
+    if (href === "/dashboard/projects") {
+      return pathname === "/dashboard/projects" || (pathname.startsWith("/dashboard/projects/") && !pathname.startsWith("/dashboard/projects/archive"));
+    }
     return pathname === href || pathname.startsWith(href + "/");
   };
 

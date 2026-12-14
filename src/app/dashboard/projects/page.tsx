@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import ProjectsClient from "./ProjectsClient";
+import { autoArchiveCompletedProjects } from "@/lib/project-archive";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
@@ -19,11 +20,15 @@ export default async function ProjectsPage() {
 }
 
 async function ProjectsData({ session }: { session: any }) {
+  await autoArchiveCompletedProjects().catch(() => null);
   const isOwner = session.user.role === "OWNER";
 
   const [projects, employees] = await Promise.all([
     db.project.findMany({
-      where: isOwner ? {} : { assignments: { some: { userId: session.user.id } } },
+      where: {
+        archivedAt: null,
+        ...(isOwner ? {} : { assignments: { some: { userId: session.user.id } } }),
+      },
       orderBy: { createdAt: "desc" },
       include: {
         assignments: { include: { user: { select: { id: true, name: true, email: true } } } },

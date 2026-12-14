@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { requireOwnerOrApiKey } from "@/lib/api-auth";
+import { autoArchiveCompletedProjects } from "@/lib/project-archive";
 
 const schema = z.object({
   name: z.string().min(1),
@@ -18,13 +19,37 @@ const schema = z.object({
   assigneeIds: z.array(z.string()).optional(),
 });
 
+function maskProjectForUser(p: any) {
+  return {
+    id: p.id,
+    name: p.name,
+    clientName: p.clientName ?? null,
+    phone: p.phone ?? null,
+    stage: p.stage,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+    completedAt: p.completedAt ?? null,
+    archivedAt: p.archivedAt ?? null,
+    assignments: [],
+    _count: { tasks: 0 },
+    ownerName: null,
+    reference: null,
+    amountRs: null,
+    completed: false,
+    paymentStatus: "PENDING",
+    notes: null,
+  };
+}
+
 export async function GET(req: Request) {
   try {
-    // allow owner or any logged-in employee (employee sees assigned only)
+    await autoArchiveCompletedProjects().catch(() => null);
+
     const authHeader = req.headers.get("authorization");
     const apiSecret = process.env.API_SECRET;
     if (apiSecret && authHeader === `Bearer ${apiSecret}`) {
       const projects = await db.project.findMany({
+        where: { archivedAt: null },
         orderBy: { createdAt: "desc" },
         include: {
           assignments: { include: { user: { select: { id: true, name: true, email: true } } } },
@@ -37,14 +62,20 @@ export async function GET(req: Request) {
     const session = await auth();
     if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const isOwner = session.user.role === "OWNER";
     const projects = await db.project.findMany({
+      where: {
+        archivedAt: null,
+        ...(isOwner ? {} : { assignments: { some: { userId: session.user.id } } }),
+      },
       orderBy: { createdAt: "desc" },
       include: {
         assignments: { include: { user: { select: { id: true, name: true, email: true } } } },
         _count: { select: { tasks: true } },
       },
     });
-    return NextResponse.json(projects);
+
+    return NextResponse.json(isOwner ? projects : projects.map(maskProjectForUser));
   } catch (e) {
     console.error("Projects GET error:", e);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -61,6 +92,7 @@ export async function POST(req: Request) {
     if (!v.success) return NextResponse.json({ error: "Invalid data", details: v.error.flatten() }, { status: 400 });
     const d = v.data;
 
+    const stage = d.stage || "TODO";
     const project = await db.project.create({
       data: {
         name: d.name,
@@ -68,11 +100,13 @@ export async function POST(req: Request) {
         phone: d.phone || null,
         ownerName: d.ownerName || null,
         reference: d.reference || null,
-        stage: d.stage || "TODO",
+        stage,
         amountRs: d.amountRs ?? null,
-        completed: d.completed ?? false,
+        completed: d.completed ?? (stage === "COMPLETED"),
         paymentStatus: d.paymentStatus || "PENDING",
         notes: d.notes || null,
+        completedAt: stage === "COMPLETED" ? new Date() : null,
+        archivedAt: null,
         assignments: d.assigneeIds?.length ? {
           create: d.assigneeIds.map((userId) => ({ userId })),
         } : undefined,

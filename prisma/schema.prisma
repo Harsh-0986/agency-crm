@@ -121,6 +121,8 @@ model Project {
   completed     Boolean       @default(false)
   paymentStatus PaymentStatus @default(PENDING)
   notes         String?
+  completedAt   DateTime?
+  archivedAt    DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 

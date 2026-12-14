@@ -37,6 +37,7 @@ import {
   Moon,
   Sun,
 } from "lucide-react";
+import type { Session } from "next-auth";
 import { cn } from "@/lib/utils";
 import { useTheme } from "next-themes";
 
@@ -52,14 +53,7 @@ const adminNavigation = [
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
-  session: {
-    user: {
-      name: string | null | undefined;
-      email: string | null | undefined;
-      image: string | null | undefined;
-      role: string;
-    };
-  };
+  session: Session;
 }
 
 export default function DashboardLayout({ children, session }: DashboardLayoutProps) {

@@ -64,8 +64,8 @@ export default function ChangePasswordPage() {
     }
   };
 
-  const toggleVisibility = (setter: (v: boolean) => void) => {
-    setter((prev) => !prev);
+  const toggleVisibility = (setShow: React.Dispatch<React.SetStateAction<boolean>>) => {
+    setShow((prev) => !prev);
   };
 
   return (

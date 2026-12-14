@@ -35,7 +35,7 @@ yarn-error.log*
 next-env.d.ts
 
 # prisma
-prisma/migrations/
+# prisma/migrations/ is committed so `prisma migrate deploy` runs in production builds
 
 # IDE
 .idea

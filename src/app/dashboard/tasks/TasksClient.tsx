@@ -165,17 +165,27 @@ export default function TasksClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Tasks</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {isOwner ? "All tasks across projects. Drag cards to move them." : "Tasks from projects assigned to you."}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-semibold tracking-tight">Tasks</h1>
+          <p className="text-sm text-muted-foreground">
+            {isOwner ? "All tasks across projects. Drag cards to move them." : "Your assigned tasks across projects."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks..." className="w-full sm:w-52" />
+        {isOwner && (
+          <Button onClick={() => { setForm(emptyTask); setOpen(true); }} className="shrink-0">
+            <Plus className="mr-2 h-4 w-4" /> New task
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:flex-1 lg:items-center">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks..." className="w-full lg:max-w-xs" />
           <Select value={projectFilter} onValueChange={(v) => setProjectFilter(v ?? "all")}>
-            <SelectTrigger className="w-full sm:w-44"><SelectValue placeholder="All projects">{projectFilter === "all" ? "All projects" : (projects.find((p) => p.id === projectFilter)?.name ?? "All projects")}</SelectValue></SelectTrigger>
+            <SelectTrigger className="w-full lg:w-52">
+              <SelectValue placeholder="All projects">{projectFilter === "all" ? "All projects" : (projects.find((p) => p.id === projectFilter)?.name ?? "All projects")}</SelectValue>
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All projects</SelectItem>
               {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -183,26 +193,23 @@ export default function TasksClient({
           </Select>
           {isOwner && (
             <Select value={assigneeFilter} onValueChange={(v) => setAssigneeFilter(v ?? "all")}>
-              <SelectTrigger className="w-full sm:w-44"><SelectValue placeholder="All users">{assigneeFilter === "all" ? "All users" : (assignees.find((u) => u.id === assigneeFilter)?.name ?? "All users")}</SelectValue></SelectTrigger>
+              <SelectTrigger className="w-full lg:w-52">
+                <SelectValue placeholder="All users">{assigneeFilter === "all" ? "All users" : (assignees.find((u) => u.id === assigneeFilter)?.name ?? "All users")}</SelectValue>
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All users</SelectItem>
                 {assignees.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
               </SelectContent>
             </Select>
           )}
-          <div className="flex rounded-lg border p-1">
-            <Button variant={view === "kanban" ? "secondary" : "ghost"} size="sm" onClick={() => setView("kanban")}>
-              <LayoutGrid className="mr-1.5 h-4 w-4" /> Kanban
-            </Button>
-            <Button variant={view === "list" ? "secondary" : "ghost"} size="sm" onClick={() => setView("list")}>
-              <List className="mr-1.5 h-4 w-4" /> List
-            </Button>
-          </div>
-          {isOwner && (
-            <Button onClick={() => { setForm(emptyTask); setOpen(true); }}>
-              <Plus className="mr-2 h-4 w-4" /> New task
-            </Button>
-          )}
+        </div>
+        <div className="flex rounded-lg border bg-muted/30 p-1 w-fit">
+          <Button variant={view === "kanban" ? "secondary" : "ghost"} size="sm" onClick={() => setView("kanban")}>
+            <LayoutGrid className="mr-1.5 h-4 w-4" /> Kanban
+          </Button>
+          <Button variant={view === "list" ? "secondary" : "ghost"} size="sm" onClick={() => setView("list")}>
+            <List className="mr-1.5 h-4 w-4" /> List
+          </Button>
         </div>
       </div>
 

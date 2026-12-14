@@ -26,9 +26,9 @@ async function EditProjectData({ id }: { id: string }) {
       include: { assignments: { include: { user: { select: { id: true, name: true, email: true } } } } },
     }),
     db.user.findMany({
-      where: { role: "EMPLOYEE", isActive: true },
+      where: { role: { in: ["EMPLOYEE", "CLIENT"] }, isActive: true },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, role: true },
     }),
   ]);
 

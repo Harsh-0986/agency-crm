@@ -40,7 +40,8 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json(employees);
-  } catch {
+  } catch (e) {
+    console.error("Employees API error:", e);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
@@ -109,7 +110,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ...employee, defaultPassword }, { status: 201 });
-  } catch {
+  } catch (e) {
+    console.error("Employees API error:", e);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

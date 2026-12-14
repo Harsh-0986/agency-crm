@@ -60,20 +60,24 @@ export async function PUT(
       }
     }
 
-    const updateData: Record<string, unknown> = { ...data };
+    const updateData: Record<string, unknown> = {};
 
-    if (data.hireDate) {
-      updateData.hireDate = new Date(data.hireDate);
+    if (data.name !== undefined) updateData.name = data.name;
+    if (data.email !== undefined) updateData.email = data.email;
+    if (data.employeeId !== undefined) updateData.employeeId = data.employeeId || null;
+    if (data.department !== undefined) updateData.department = data.department || null;
+    if (data.position !== undefined) updateData.position = data.position || null;
+    if (data.phone !== undefined) updateData.phone = data.phone || null;
+    if (data.address !== undefined) updateData.address = data.address || null;
+    if (data.isActive !== undefined) updateData.isActive = data.isActive;
+
+    if (data.hireDate !== undefined) {
+      updateData.hireDate = data.hireDate ? new Date(data.hireDate) : null;
     }
 
     if (data.password) {
       updateData.password = await hash(data.password, 12);
       updateData.mustChangePassword = true;
-    }
-
-    // Remove password from updateData if not provided
-    if (!data.password) {
-      delete updateData.password;
     }
 
     const employee = await db.user.update({
@@ -95,7 +99,8 @@ export async function PUT(
     });
 
     return NextResponse.json(employee);
-  } catch {
+  } catch (e) {
+    console.error("Employees API error:", e);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
@@ -121,7 +126,8 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (e) {
+    console.error("Employees API error:", e);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

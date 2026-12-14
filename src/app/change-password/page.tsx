@@ -34,7 +34,7 @@ export default function ChangePasswordPage() {
     }
 
     if (currentPassword === newPassword) {
-      toast.error("New password must be different from current password");
+      toast.error("New password must be different from your current password");
       return;
     }
 
@@ -64,23 +64,27 @@ export default function ChangePasswordPage() {
     }
   };
 
+  const toggleVisibility = (setter: (v: boolean) => void) => {
+    setter((prev) => !prev);
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center pb-2">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <Shield className="h-7 w-7" />
           </div>
-          <CardTitle className="text-2xl">Change Password</CardTitle>
-          <CardDescription>
+          <CardTitle className="text-2xl font-bold tracking-tight">Change password</CardTitle>
+          <CardDescription className="text-muted-foreground">
             You need to change your default password before continuing
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="currentPassword">Current Password</Label>
+              <Label htmlFor="currentPassword">Current password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -96,8 +100,9 @@ export default function ChangePasswordPage() {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowCurrent(!showCurrent)}
+                  onClick={() => toggleVisibility(setShowCurrent)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label="Toggle password visibility"
                 >
                   {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -105,7 +110,7 @@ export default function ChangePasswordPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="newPassword">New Password</Label>
+              <Label htmlFor="newPassword">New password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -121,8 +126,9 @@ export default function ChangePasswordPage() {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowNew(!showNew)}
+                  onClick={() => toggleVisibility(setShowNew)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label="Toggle password visibility"
                 >
                   {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -130,7 +136,7 @@ export default function ChangePasswordPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm New Password</Label>
+              <Label htmlFor="confirmPassword">Confirm new password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -146,8 +152,9 @@ export default function ChangePasswordPage() {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowConfirm(!showConfirm)}
+                  onClick={() => toggleVisibility(setShowConfirm)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label="Toggle password visibility"
                 >
                   {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -158,16 +165,16 @@ export default function ChangePasswordPage() {
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Updating...
+                  Updating…
                 </>
               ) : (
-                "Change Password"
+                "Change password"
               )}
             </Button>
           </form>
         </CardContent>
 
-        <CardFooter className="flex flex-col space-y-4 pt-0">
+        <CardFooter className="flex flex-col space-y-4 pt-0 border-t">
           <p className="text-center text-sm text-muted-foreground">
             Your new password will be used for all future logins
           </p>

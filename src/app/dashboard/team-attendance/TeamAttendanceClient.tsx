@@ -10,16 +10,25 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  LineChart,
-  Line,
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ChevronLeft, ChevronRight, Users, Clock, CheckCircle, AlertCircle, MinusCircle, Calendar, Download, Filter } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Users,
+  Clock,
+  CheckCircle,
+  AlertCircle,
+  MinusCircle,
+  Calendar,
+  Download,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate, formatTime, calculateWorkHours } from "@/lib/utils";
+import { toast } from "sonner";
 import type { Session } from "next-auth";
 
 interface TeamAttendanceClientProps {
@@ -45,23 +54,20 @@ interface TeamAttendanceClientProps {
   nextMonth: string;
 }
 
-const statusStyles = {
-  PRESENT: "bg-green-100 text-green-800",
-  LATE: "bg-yellow-100 text-yellow-800",
-  ABSENT: "bg-red-100 text-red-800",
-  HALF_DAY: "bg-blue-100 text-blue-800",
-  ON_LEAVE: "bg-purple-100 text-purple-800",
+const statusStyles: Record<string, string> = {
+  PRESENT: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+  LATE: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
+  ABSENT: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
+  HALF_DAY: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
+  ON_LEAVE: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400",
 };
 
-const getDayLabel = (date: Date) => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  if (date.getTime() === today.getTime()) return "Today";
-  if (date.getTime() === yesterday.getTime()) return "Yesterday";
-  return format(date, "EEEE");
+const statusLabels: Record<string, string> = {
+  PRESENT: "Present",
+  LATE: "Late",
+  ABSENT: "Absent",
+  HALF_DAY: "Half Day",
+  ON_LEAVE: "On Leave",
 };
 
 const COLORS = {
@@ -79,10 +85,9 @@ export default function TeamAttendanceClient({
   prevMonth,
   nextMonth,
 }: TeamAttendanceClientProps) {
-  const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"table" | "calendar" | "charts">("table");
+  const [viewMode, setViewMode] = useState<"table" | "charts" | "calendar">("table");
 
-  // Compute aggregated stats
+  // Aggregated stats
   const totalStats = useMemo(() => {
     const stats = {
       present: 0,
@@ -91,6 +96,7 @@ export default function TeamAttendanceClient({
       halfDay: 0,
       onLeave: 0,
       totalEmployees: employees.length,
+      totalHours: 0,
     };
 
     employees.forEach((emp) => {
@@ -100,6 +106,10 @@ export default function TeamAttendanceClient({
         else if (att.status === "ABSENT") stats.absent++;
         else if (att.status === "HALF_DAY") stats.halfDay++;
         else if (att.status === "ON_LEAVE") stats.onLeave++;
+
+        if (att.punchIn && att.punchOut) {
+          stats.totalHours += calculateWorkHours(att.punchIn, att.punchOut);
+        }
       });
     });
 
@@ -168,15 +178,28 @@ export default function TeamAttendanceClient({
     });
   }, [employees]);
 
+  const StatusDot = ({ status }: { status: string }) => (
+    <span
+      className={cn(
+        "w-2 h-2 rounded-full",
+        statusStyles[status] || "bg-gray-300"
+      )}
+    />
+  );
+
   return (
-    <div className="flex-1 p-6 lg:p-8">
-      <div className="flex items-center justify-between mb-6">
+    <div className="flex-1 p-6 lg:p-8 space-y-8">
+      {/* Header */}
+      <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <Users className="h-8 w-8" />
+            <Users className="h-7 w-7 text-muted-foreground" />
             Team Attendance
           </h1>
-          <p className="text-muted-foreground mt-1">Overview of team attendance for {format(currentMonth, "MMMM yyyy")}</p>
+          <p className="text-muted-foreground mt-1">
+            Team overview for{" "}
+            <span className="font-medium">{format(currentMonth, "MMMM yyyy")}</span>
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => window.location.href = `/dashboard/team-attendance?month=${prevMonth}`}>
@@ -194,85 +217,51 @@ export default function TeamAttendanceClient({
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-4 mb-6">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Employees</p>
-                <p className="text-2xl font-bold">{totalStats.totalEmployees}</p>
-              </div>
-              <Users className="h-8 w-8 text-primary/20" />
+      {/* Summary strip — single card, not six identical cards */}
+      <Card>
+        <CardContent className="p-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">Total employees</p>
+              <p className="text-2xl font-bold">{totalStats.totalEmployees}</p>
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Present</p>
-                <p className="text-2xl font-bold text-green-600">{totalStats.present}</p>
-              </div>
-              <CheckCircle className="h-8 w-8 text-green-600/20" />
+            <div>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">Hours logged</p>
+              <p className="text-2xl font-bold font-mono">{totalStats.totalHours.toFixed(1)}</p>
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Late</p>
-                <p className="text-2xl font-bold text-yellow-600">{totalStats.late}</p>
-              </div>
-              <AlertCircle className="h-8 w-8 text-yellow-600/20" />
+            <div>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">Present days</p>
+              <p className="text-2xl font-bold text-green-600">{totalStats.present}</p>
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Absent</p>
-                <p className="text-2xl font-bold text-red-600">{totalStats.absent}</p>
-              </div>
-              <MinusCircle className="h-8 w-8 text-red-600/20" />
+            <div>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">Absent days</p>
+              <p className="text-2xl font-bold text-red-600">{totalStats.absent}</p>
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Half Day</p>
-                <p className="text-2xl font-bold text-blue-600">{totalStats.halfDay}</p>
-              </div>
-              <Clock className="h-8 w-8 text-blue-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">On Leave</p>
-                <p className="text-2xl font-bold text-purple-600">{totalStats.onLeave}</p>
-              </div>
-              <Calendar className="h-8 w-8 text-purple-600/20" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+            <CheckCircle className="h-3 w-3 text-green-600 shrink-0" />
+            <span>{totalStats.present} present</span>
+            <AlertCircle className="h-3 w-3 text-yellow-600 shrink-0" />
+            <span>{totalStats.late} late</span>
+            <MinusCircle className="h-3 w-3 text-red-600 shrink-0" />
+            <span>{totalStats.absent} absent</span>
+            <Clock className="h-3 w-3 text-blue-600 shrink-0" />
+            <span>{totalStats.halfDay} half day</span>
+            <Calendar className="h-3 w-3 text-purple-600 shrink-0" />
+            <span>{totalStats.onLeave} on leave</span>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* View Tabs */}
-      <div className="flex gap-2 mb-6 border-b">
+      <div className="flex gap-1 border-b border-background">
         {(["table", "charts", "calendar"] as const).map((mode) => (
           <Button
             key={mode}
             variant={viewMode === mode ? "default" : "ghost"}
             size="sm"
             onClick={() => setViewMode(mode)}
-            className="rounded-none border-b-2 border-primary -mb-px"
+            className="rounded-none border-b-2 border-transparent hover:border-transparent"
           >
             {mode.charAt(0).toUpperCase() + mode.slice(1)}
           </Button>
@@ -283,71 +272,85 @@ export default function TeamAttendanceClient({
       {viewMode === "table" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Employee Attendance Summary</CardTitle>
+            <CardTitle className="text-lg">Employee Attendance Summary</CardTitle>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Employee</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead className="text-center">Present</TableHead>
-                  <TableHead className="text-center">Late</TableHead>
-                  <TableHead className="text-center">Absent</TableHead>
-                  <TableHead className="text-center">Half Day</TableHead>
-                  <TableHead className="text-center">On Leave</TableHead>
-                  <TableHead className="text-right">Total Hours</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {employeeSummaries.map((emp) => (
-                  <TableRow key={emp.id} className="cursor-pointer hover:bg-muted/50">
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                          <span className="text-sm font-medium text-primary">
-                            {emp.name.charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                        <div>
-                          <p>{emp.name}</p>
-                          <p className="text-xs text-muted-foreground">{emp.employeeId || "No ID"}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>{emp.department || "-"}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="secondary" className="text-green-700 bg-green-100">
-                        {emp.stats.present}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="secondary" className="text-yellow-700 bg-yellow-100">
-                        {emp.stats.late}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="secondary" className="text-red-700 bg-red-100">
-                        {emp.stats.absent}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="secondary" className="text-blue-700 bg-blue-100">
-                        {emp.stats.halfDay}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="secondary" className="text-purple-700 bg-purple-100">
-                        {emp.stats.onLeave}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-medium">
-                      {emp.stats.totalHours.toFixed(1)}h
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-48">Employee</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead className="text-center">Present</TableHead>
+                    <TableHead className="text-center">Late</TableHead>
+                    <TableHead className="text-center">Absent</TableHead>
+                    <TableHead className="text-center">Half Day</TableHead>
+                    <TableHead className="text-center">On Leave</TableHead>
+                    <TableHead className="text-right">Hours</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {employeeSummaries.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                        No employees found
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    employeeSummaries.map((emp) => (
+                      <TableRow key={emp.id}>
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                              <span className="text-sm font-medium text-primary">
+                                {emp.name.charAt(0).toUpperCase()}
+                              </span>
+                            </div>
+                            <div>
+                              <p>{emp.name}</p>
+                              <p className="text-xs text-muted-foreground font-mono">
+                                {emp.employeeId || "No ID"}
+                              </p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {emp.department || "-"}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="secondary" className="text-green-700 bg-green-100 dark:bg-green-900/30 dark:text-green-400">
+                            {emp.stats.present}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="secondary" className="text-yellow-700 bg-yellow-100 dark:bg-yellow-900/30 dark:text-yellow-400">
+                            {emp.stats.late}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="secondary" className="text-red-700 bg-red-100 dark:bg-red-900/30 dark:text-red-400">
+                            {emp.stats.absent}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="secondary" className="text-blue-700 bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400">
+                            {emp.stats.halfDay}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="secondary" className="text-purple-700 bg-purple-100 dark:bg-purple-900/30 dark:text-purple-400">
+                            {emp.stats.onLeave}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-medium">
+                          {emp.stats.totalHours.toFixed(1)}h
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -357,7 +360,7 @@ export default function TeamAttendanceClient({
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-xl">Daily Attendance Overview</CardTitle>
+              <CardTitle className="text-lg">Daily Attendance Overview</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-80">
@@ -383,66 +386,7 @@ export default function TeamAttendanceClient({
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-xl">Attendance Trend (Line)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                    <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                    <YAxis />
-                    <Tooltip />
-                    <Line
-                      type="monotone"
-                      dataKey="PRESENT"
-                      stroke={COLORS.PRESENT}
-                      strokeWidth={2}
-                      dot={{ fill: COLORS.PRESENT, strokeWidth: 2 }}
-                      name="Present"
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="LATE"
-                      stroke={COLORS.LATE}
-                      strokeWidth={2}
-                      dot={{ fill: COLORS.LATE, strokeWidth: 2 }}
-                      name="Late"
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="ABSENT"
-                      stroke={COLORS.ABSENT}
-                      strokeWidth={2}
-                      dot={{ fill: COLORS.ABSENT, strokeWidth: 2 }}
-                      name="Absent"
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="HALF_DAY"
-                      stroke={COLORS.HALF_DAY}
-                      strokeWidth={2}
-                      dot={{ fill: COLORS.HALF_DAY, strokeWidth: 2 }}
-                      name="Half Day"
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="ON_LEAVE"
-                      stroke={COLORS.ON_LEAVE}
-                      strokeWidth={2}
-                      dot={{ fill: COLORS.ON_LEAVE, strokeWidth: 2 }}
-                      name="On Leave"
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Employee Hours Chart */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Employee Work Hours</CardTitle>
+              <CardTitle className="text-lg">Top Employees by Hours</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-80">
@@ -452,7 +396,7 @@ export default function TeamAttendanceClient({
                       .sort((a, b) => b.stats.totalHours - a.stats.totalHours)
                       .slice(0, 10)
                       .map((e) => ({
-                        name: e.name.length > 15 ? e.name.slice(0, 15) + "..." : e.name,
+                        name: e.name.length > 15 ? e.name.slice(0, 15) + "…" : e.name,
                         hours: e.stats.totalHours,
                       }))}
                   >
@@ -473,14 +417,14 @@ export default function TeamAttendanceClient({
       {viewMode === "calendar" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Team Calendar View</CardTitle>
+            <CardTitle className="text-lg">Team Calendar View</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-center text-muted-foreground">
-                    <th className="py-2 w-32">Employee</th>
+                  <tr className="text-center text-xs text-muted-foreground uppercase tracking-wider">
+                    <th className="py-3 w-40">Employee</th>
                     {eachDayOfInterval({
                       start: startOfWeek(startOfMonth(currentMonth)),
                       end: endOfWeek(endOfMonth(currentMonth)),
@@ -488,7 +432,7 @@ export default function TeamAttendanceClient({
                       .filter((d) => d.getMonth() === currentMonth.getMonth())
                       .slice(0, 31)
                       .map((day) => (
-                        <th key={day.toISOString()} className="py-2 w-10">
+                        <th key={day.toISOString()} className="py-3 w-10">
                           {day.getDate()}
                         </th>
                       ))}
@@ -496,8 +440,8 @@ export default function TeamAttendanceClient({
                 </thead>
                 <tbody>
                   {employees.slice(0, 20).map((emp) => (
-                    <tr key={emp.id} className="text-center">
-                      <td className="py-2 px-2 text-left font-medium w-32 truncate">{emp.name}</td>
+                    <tr key={emp.id}>
+                      <td className="py-3 px-2 text-left font-medium w-40 truncate">{emp.name}</td>
                       {eachDayOfInterval({
                         start: startOfWeek(startOfMonth(currentMonth)),
                         end: endOfWeek(endOfMonth(currentMonth)),
@@ -510,14 +454,9 @@ export default function TeamAttendanceClient({
                             (a) => format(new Date(a.date), "yyyy-MM-dd") === key
                           );
                           return (
-                            <td key={day.toISOString()} className="py-1 px-1">
+                            <td key={day.toISOString()} className="py-2 px-1">
                               {record && (
-                                <span
-                                  className={cn(
-                                    "w-6 h-6 rounded-full mx-auto block",
-                                    statusStyles[record.status as keyof typeof statusStyles] || "bg-gray-300"
-                                  )}
-                                />
+                                <StatusDot status={record.status} />
                               )}
                             </td>
                           );

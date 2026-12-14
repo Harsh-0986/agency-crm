@@ -372,7 +372,7 @@ export default function ProjectsClient({
                   ) : filteredProjects.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">
-                        {isOwner ? (
+                        {(isOwner || (session.user as any).role === "CLIENT") ? (
                           <Link href={`/dashboard/projects/${p.id}`} className="hover:underline">{p.name}</Link>
                         ) : (
                           <span>{p.name}</span>

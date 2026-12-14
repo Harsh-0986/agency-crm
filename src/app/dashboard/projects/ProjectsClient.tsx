@@ -372,7 +372,11 @@ export default function ProjectsClient({
                   ) : filteredProjects.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">
-                        <Link href={`/dashboard/projects/${p.id}`} className="hover:underline">{p.name}</Link>
+                        {isOwner ? (
+                          <Link href={`/dashboard/projects/${p.id}`} className="hover:underline">{p.name}</Link>
+                        ) : (
+                          <span>{p.name}</span>
+                        )}
                         {isOwner && <div className="text-xs text-muted-foreground">{p._count?.tasks ?? 0} tasks</div>}
                       </TableCell>
                       <TableCell className="text-muted-foreground">

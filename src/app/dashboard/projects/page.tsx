@@ -23,6 +23,7 @@ async function ProjectsData({ session }: { session: any }) {
 
   const [projects, employees] = await Promise.all([
     db.project.findMany({
+      where: isOwner ? {} : { assignments: { some: { userId: session.user.id } } },
       orderBy: { createdAt: "desc" },
       include: {
         assignments: { include: { user: { select: { id: true, name: true, email: true } } } },
@@ -38,7 +39,27 @@ async function ProjectsData({ session }: { session: any }) {
       : Promise.resolve([]),
   ]);
 
-  return <ProjectsClient session={session} initialProjects={projects as any} employees={employees} />;
+  const safeProjects = isOwner
+    ? projects
+    : projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        clientName: p.clientName,
+        phone: p.phone,
+        stage: p.stage,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+        assignments: [],
+        _count: { tasks: 0 },
+        ownerName: null,
+        reference: null,
+        amountRs: null,
+        completed: false,
+        paymentStatus: "PENDING",
+        notes: null,
+      }));
+
+  return <ProjectsClient session={session} initialProjects={safeProjects as any} employees={employees} />;
 }
 
 function ProjectsSkeleton() {

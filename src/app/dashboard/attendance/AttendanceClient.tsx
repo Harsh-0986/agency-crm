@@ -311,9 +311,6 @@ export default function AttendanceClient({
       <Dialog open={openDate !== null} onOpenChange={(open) => {
         if (!open) setOpenDate(null);
       }}>
-        <DialogTrigger asChild>
-          <span />
-        </DialogTrigger>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
             <DialogTitle className="text-lg">

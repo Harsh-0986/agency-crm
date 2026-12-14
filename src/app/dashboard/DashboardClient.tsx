@@ -206,7 +206,7 @@ export default function DashboardClient({
                   </div>
                 )}
 
-                {hasPunchedIn && hasPunchedOut && (
+                {hasPunchedIn && hasPunchedOut && todayAttendance.punchIn && todayAttendance.punchOut && (
                   <div className="mt-4 p-3 rounded-lg border border-background text-center">
                     <p className="text-xs text-muted-foreground uppercase tracking-wider">Work hours</p>
                     <p className="text-xl font-mono font-medium">

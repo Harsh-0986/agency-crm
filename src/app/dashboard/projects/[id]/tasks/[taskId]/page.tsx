@@ -49,9 +49,9 @@ async function TaskData({ projectId, taskId, session }: { projectId: string; tas
 
   const employees = isOwner
     ? await db.user.findMany({
-        where: { isActive: true },
+        where: { isActive: true, role: "EMPLOYEE" },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, email: true },
+        select: { id: true, name: true, email: true, role: true },
       })
     : [];
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -22,6 +22,8 @@ import {
   Target,
 } from "lucide-react";
 import { cn, calculateWorkHours, formatTime } from "@/lib/utils";
+import { toast } from "sonner";
+import { LogIn, LogOut } from "lucide-react";
 
 type Attendance = {
   id: string;
@@ -129,13 +131,37 @@ export default function EmployeeDetailClient({
   monthAttendances,
   backHref,
   title,
+  todayAttendance,
+  canPunch,
 }: {
   employee: Employee;
   monthAttendances: Attendance[];
   backHref?: string;
   title?: string;
+  todayAttendance?: Attendance | null;
+  canPunch?: boolean;
 }) {
   const router = useRouter();
+  const [punching, setPunching] = useState<"in" | "out" | null>(null);
+
+  const handlePunch = async (type: "in" | "out") => {
+    setPunching(type);
+    try {
+      const endpoint = type === "in" ? "punch-in" : "punch-out";
+      const res = await fetch(`/api/attendance/${endpoint}`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Failed to punch " + type);
+        return;
+      }
+      toast.success(type === "in" ? "Punched in" : "Punched out");
+      router.refresh();
+    } catch {
+      toast.error("Something went wrong");
+    } finally {
+      setPunching(null);
+    }
+  };
   const tasks = employee.taskAssignments.map((a) => a.task);
 
   const attendanceStats = useMemo(() => {
@@ -199,6 +225,52 @@ export default function EmployeeDetailClient({
         <StatCard label="Task completion" value={`${taskStats.completionRate}%`} hint={`${taskStats.completed} of ${taskStats.total} tasks completed`} icon={Target} />
         <StatCard label="Overdue tasks" value={String(taskStats.overdue)} hint={`Average progress ${taskStats.avgProgress}%`} icon={AlertCircle} valueClassName={taskStats.overdue > 0 ? "text-red-600" : undefined} />
       </div>
+
+      {canPunch && (
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b px-6 py-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold">Today&apos;s attendance</CardTitle>
+                <CardDescription className="mt-1">Punch in when you start and punch out when you&apos;re done.</CardDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={() => handlePunch("in")}
+                  disabled={!!punching || !!todayAttendance?.punchIn}
+                >
+                  <LogIn className="mr-2 h-4 w-4" />
+                  {punching === "in" ? "Punching in..." : todayAttendance?.punchIn ? "Punched in" : "Punch in"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => handlePunch("out")}
+                  disabled={!!punching || !todayAttendance?.punchIn || !!todayAttendance?.punchOut}
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  {punching === "out" ? "Punching out..." : todayAttendance?.punchOut ? "Punched out" : "Punch out"}
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-6">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-xl border p-4">
+                <p className="text-xs text-muted-foreground">Punch in</p>
+                <p className="mt-1 text-sm font-medium">{todayAttendance?.punchIn ? formatTime(todayAttendance.punchIn) : "—"}</p>
+              </div>
+              <div className="rounded-xl border p-4">
+                <p className="text-xs text-muted-foreground">Punch out</p>
+                <p className="mt-1 text-sm font-medium">{todayAttendance?.punchOut ? formatTime(todayAttendance.punchOut) : "—"}</p>
+              </div>
+              <div className="rounded-xl border p-4">
+                <p className="text-xs text-muted-foreground">Work hours</p>
+                <p className="mt-1 text-sm font-medium">{todayAttendance?.punchIn && todayAttendance?.punchOut ? calculateWorkHours(todayAttendance.punchIn, todayAttendance.punchOut) : todayAttendance?.punchIn ? "In progress" : "—"}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <Card className="overflow-hidden">

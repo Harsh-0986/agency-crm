@@ -56,7 +56,7 @@ async function DashboardData({
   }
 
   if (role === "EMPLOYEE") {
-    const [employee, monthAttendances] = await Promise.all([
+    const [employee, monthAttendances, todayAttendance] = await Promise.all([
       db.user.findUnique({
         where: { id: userId },
         select: {
@@ -82,10 +82,11 @@ async function DashboardData({
         },
       }),
       db.attendance.findMany({ where: { userId, date: { gte: startOfMonth, lte: monthEnd } }, orderBy: { date: "desc" } }),
+      db.attendance.findUnique({ where: { userId_date: { userId, date: today } } }),
     ]);
 
     if (employee) {
-      return <EmployeeDetailClient employee={employee as any} monthAttendances={monthAttendances as any} title="My dashboard" />;
+      return <EmployeeDetailClient employee={employee as any} monthAttendances={monthAttendances as any} title="My dashboard" todayAttendance={todayAttendance as any} canPunch />;
     }
   }
 

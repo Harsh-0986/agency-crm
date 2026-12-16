@@ -224,35 +224,26 @@ export default function ProjectsClient({
           <Kanban<Project>
             value={columns}
             onValueChange={(next) => {
-              console.log("[kanban-ui] onValueChange", Object.keys(next).map(k=>k+":"+((next as any)[k]?.length??0)));
-              const flat = STAGES.flatMap((s) => (next[s.key] || []).map((p) => ({ ...p, stage: s.key })));
+              if (!isOwner) return;
+              const flat = STAGES.flatMap((s) => (next[s.key] || []).map((p) => ({ ...p, stage: s.key as Stage })));
               setProjects((prev) => {
-                const prevById = new Map(prev.map((p) => [p.id, p.stage]));
-                for (const p of flat) {
-                  const oldStage = prevById.get(p.id);
-                  if (oldStage && oldStage !== p.stage) {
-                    console.log("[kanban-ui] persist move", p.id, oldStage, "->", p.stage);
-                    void fetch(`/api/projects/${p.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage: p.stage }) })
-                      .then((r) => { if (!r.ok) console.error("[kanban-ui] persist failed", r.status); });
-                  }
-                }
+                if (prev.length === flat.length && prev.every((p, i) => p.id === flat[i]?.id && p.stage === flat[i]?.stage)) return prev;
                 return flat;
               });
             }}
             getItemValue={(item) => item.id}
             onValueCommit={(_value, meta) => {
-              console.log("[kanban-ui] onValueCommit", meta.kind, meta.activeContainer, "->", meta.overContainer, "overId:", meta.event.over?.id);
-              if (meta.kind !== "item") return;
-              const overId = meta.event.over?.id as string | undefined;
-              const isColumnId = !!overId && STAGES.some((s) => s.key === overId);
-              let target = isColumnId ? (overId as Stage) : (meta.overContainer as Stage);
-              // fallback: if stale meta says same container, trust the actual over column
-              if (target === meta.activeContainer && isColumnId && overId !== meta.activeContainer) {
-                target = overId as Stage;
-              }
-              if (target && target !== meta.activeContainer) {
-                void moveStage(meta.event.active.id as string, target);
-              }
+              if (!isOwner || meta.kind !== "item") return;
+              const activeId = String(meta.event.active.id);
+              const target = (meta.overContainer as Stage) || undefined;
+              const from = (meta.activeContainer as Stage) || undefined;
+              if (!activeId || !target || target === from) return;
+              setProjects((prev) => prev.map((p) => (p.id === activeId ? { ...p, stage: target } : p)));
+              void fetch(`/api/projects/${activeId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ stage: target }),
+              }).then((r) => { if (!r.ok) console.error("[kanban-ui] persist failed", r.status); });
             }}
             className="min-w-[1180px]"
           >

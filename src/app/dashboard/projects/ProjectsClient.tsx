@@ -225,10 +225,16 @@ export default function ProjectsClient({
             value={columns}
             onValueChange={(next) => {
               if (!isOwner) return;
-              const flat = STAGES.flatMap((s) => (next[s.key] || []).map((p) => ({ ...p, stage: s.key as Stage })));
               setProjects((prev) => {
-                if (prev.length === flat.length && prev.every((p, i) => p.id === flat[i]?.id && p.stage === flat[i]?.stage)) return prev;
-                return flat;
+                const nextStage = new Map<string, Stage>();
+                for (const s of STAGES) for (const item of (next[s.key] || [])) nextStage.set(item.id, s.key as Stage);
+                let changed = false;
+                const updated = prev.map((p) => {
+                  const ns = nextStage.get(p.id);
+                  if (ns && ns !== p.stage) { changed = true; return { ...p, stage: ns }; }
+                  return p;
+                });
+                return changed ? updated : prev;
               });
             }}
             getItemValue={(item) => item.id}

@@ -283,10 +283,16 @@ export default function ProjectDetailClient({
             value={columns}
             onValueChange={(next) => {
               if (!canEditTasks) return;
-              const flat = STAGES.flatMap((s) => (next[s.key] || []).map((t) => ({ ...t, status: s.key as Stage })));
               setTasks((prev) => {
-                if (prev.length === flat.length && prev.every((p, i) => p.id === flat[i]?.id && p.status === flat[i]?.status)) return prev;
-                return flat;
+                const nextStatus = new Map<string, Stage>();
+                for (const s of STAGES) for (const item of (next[s.key] || [])) nextStatus.set(item.id, s.key as Stage);
+                let changed = false;
+                const updated = prev.map((t) => {
+                  const ns = nextStatus.get(t.id);
+                  if (ns && ns !== t.status) { changed = true; return { ...t, status: ns }; }
+                  return t;
+                });
+                return changed ? updated : prev;
               });
             }}
             getItemValue={(item) => item.id}
